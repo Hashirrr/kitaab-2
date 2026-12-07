@@ -1,0 +1,66 @@
+.snackbar {
+  left: 50%;
+  gap: 12px;
+  bottom: 24px;
+  z-index: 9999;
+  display: flex;
+  position: fixed;
+  max-width: 90vw;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  min-width: 280px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  align-items: center;
+  font-family: inherit;
+  color: var(--background-1);
+  transform: translateX(-50%);
+  background: var(--foreground-1);
+  animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2), var(--box-shadow-hover);
+}
+
+.icon {
+  display: flex;
+  flex-shrink: 0;
+  font-size: 16px;
+  align-items: center;
+  justify-content: center;
+  color: var(--background-1);
+}
+
+.message {
+  flex: 1;
+  word-break: break-word;
+}
+
+.close__btn {
+  border: none;
+  opacity: 0.7;
+  padding: 4px;
+  display: flex;
+  cursor: pointer;
+  background: none;
+  border-radius: 4px;
+  align-items: center;
+  justify-content: center;
+  color: var(--background-1);
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.close__btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

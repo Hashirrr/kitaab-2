@@ -1,0 +1,594 @@
+.container {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cards__row {
+  display: grid;
+  gap: 16px;
+  /* Same 4-column grid as the Visitors metric cards */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+}
+
+/* Row 1: Total users is one column wide (same width as a Visitors metric card), after the empty card */
+.cards__row > .total__card {
+  grid-column: span 1;
+  min-height: 0;
+  justify-content: center;
+}
+
+/* Row 1: empty card filling the rest of the row, same height as Total users */
+.cards__row > .placeholder__card {
+  grid-column: span 3;
+  min-height: 0;
+}
+
+.cards__row > .placeholder__card:hover {
+  transform: none;
+  box-shadow: var(--box-shadow);
+}
+
+/* Row 2: Gender ratio and Age distribution, two columns each */
+.cards__row > .stat__card:not(.total__card):not(.placeholder__card) {
+  grid-column: span 2;
+}
+
+/* A card that takes the whole row (e.g. Deeds category distribution) */
+.cards__row > .stat__card.wide__card:not(.total__card):not(.placeholder__card) {
+  grid-column: 1 / -1;
+}
+
+/* Same number size and spacing as the Visitors metric card */
+.cards__row > .total__card .card__value {
+  flex: none;
+  font-size: 32px;
+}
+
+/* Gender ratio and Age distribution match the Device distribution card height */
+.cards__row > .stat__card:not(.total__card):not(.placeholder__card) {
+  min-height: 330px;
+}
+
+.stat__card {
+  display: flex;
+  user-select: none;
+  border-radius: 8px;
+  padding: 20px 24px;
+  flex-direction: column;
+  box-shadow: var(--box-shadow);
+  background: var(--background-3);
+  transition: box-shadow 250ms ease, transform 200ms ease;
+  min-height: 180px;
+  justify-content: flex-start;
+  box-sizing: border-box;
+}
+
+.stat__card:hover {
+  box-shadow: var(--box-shadow-hover);
+  transform: translateY(-2px);
+}
+
+.card__header {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+}
+
+.card__title {
+  display: flex;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 0 6px 0;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--foreground-2);
+}
+
+.fading__line {
+  margin: 0;
+  height: 1px;
+  border: none;
+  background-image: var(--hr-image);
+}
+
+.card__value {
+  font-family: 'Stardos Stencil', cursive;
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--foreground-1);
+  line-height: 1.2;
+  text-align: center;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Gender Donut */
+.gender__wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  padding: 12px 0 4px 0;
+}
+
+.donut__svg__wrapper {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut__svg {
+  transform: rotate(-90deg);
+  width: 100%;
+  height: 100%;
+}
+
+.donut__center {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.donut__center__num {
+  font-family: 'Stardos Stencil', cursive;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--foreground-1);
+  line-height: 1;
+}
+
+.donut__center__label {
+  font-size: 13px;
+  color: var(--foreground-3);
+  margin-top: 3px;
+}
+
+.gender__legend {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  width: 100%;
+}
+
+.legend__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.legend__left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--foreground-2);
+  text-transform: capitalize;
+}
+
+.color__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #505050;
+}
+
+.legend__val {
+  font-weight: 600;
+  color: var(--foreground-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Age Distribution */
+.age__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  justify-content: center;
+}
+
+.age__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.age__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.age__label {
+  color: var(--foreground-2);
+  font-weight: 500;
+}
+
+.age__count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground-1);
+}
+
+.progress__track {
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background-color: var(--background-2);
+  overflow: hidden;
+}
+
+.progress__fill {
+  height: 100%;
+  border-radius: 4px;
+  background-color: var(--foreground-2);
+  transition: width 400ms ease;
+}
+
+/* All Users Table Card */
+.table__card {
+  width: 100%;
+  display: flex;
+  user-select: none;
+  border-radius: 8px;
+  flex-direction: column;
+  box-shadow: var(--box-shadow);
+  background: var(--background-3);
+  transition: box-shadow 250ms ease;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.table__card:hover {
+  box-shadow: var(--box-shadow-hover);
+}
+
+.table__header {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.table__header__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.search__wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 200px;
+}
+
+.search__icon {
+  position: absolute;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  color: var(--foreground-3);
+}
+
+.search__input {
+  width: 100%;
+  height: 32px;
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 0 10px 0 32px;
+  color: var(--foreground-2);
+  background: var(--background-2);
+  border: 1px solid var(--background-1);
+  font-family: inherit;
+  outline: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.search__input:hover,
+.search__input:focus {
+  background: var(--background-3);
+  border-color: var(--foreground-2);
+}
+
+.table__title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground-1);
+  margin: 0;
+}
+
+.tab__count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 10px;
+  color: var(--foreground-2);
+  background: var(--background-1);
+}
+
+.table__wrapper {
+  width: 100%;
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.table thead {
+  background: var(--background-2);
+}
+
+.table th {
+  padding: 12px 18px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground-2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-bottom: var(--separator-border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 14px 18px;
+  color: var(--foreground-1);
+  border-bottom: var(--separator-border);
+  vertical-align: middle;
+}
+
+.table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.table tbody tr:hover {
+  background-color: var(--background-2);
+}
+
+.mono {
+  font-family: monospace, monospace;
+  font-size: 13px;
+  color: var(--foreground-2);
+}
+
+.capitalize {
+  text-transform: capitalize;
+}
+
+.date {
+  font-size: 12px;
+  color: var(--foreground-3);
+  white-space: nowrap;
+}
+
+.badge__verified {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.badge__unverified {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: var(--foreground-3);
+  background: var(--background-2);
+  border: 1px solid var(--background-1);
+}
+
+.badge__2fa__on {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.badge__2fa__off {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: var(--foreground-3);
+  background: var(--background-2);
+  border: 1px solid var(--background-1);
+}
+
+.action__col {
+  width: 40px;
+}
+
+.arrow__cell {
+  text-align: right;
+  padding-right: 20px;
+}
+
+.details__btn svg {
+  width: 10px;
+  height: 10px;
+}
+
+.details__btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  display: inline-flex;
+  cursor: pointer;
+  border-radius: 6px;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground-3);
+  background: transparent;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.details__btn:hover {
+  color: var(--foreground-1);
+  background: var(--background-2);
+}
+
+.loading__state {
+  padding: 32px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--foreground-3);
+}
+
+.filter__row th {
+  padding: 8px 12px;
+  background: var(--background-3);
+  border-bottom: var(--separator-border);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.column__filter__input,
+.column__filter__select {
+  width: 100%;
+  height: 28px;
+  font-size: 12px;
+  border-radius: 4px;
+  padding: 0 8px;
+  color: var(--foreground-1);
+  background: var(--background-2);
+  border: 1px solid var(--background-1);
+  font-family: inherit;
+  outline: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.column__filter__select {
+  cursor: pointer;
+}
+
+.column__filter__input:hover,
+.column__filter__input:focus,
+.column__filter__select:hover,
+.column__filter__select:focus {
+  background: var(--background-3);
+  border-color: var(--foreground-2);
+}
+
+.clear__filters__btn {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  background: var(--background-2);
+  color: var(--foreground-3);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  white-space: nowrap;
+}
+
+.clear__filters__btn:hover {
+  background: var(--background-1);
+  color: var(--foreground-1);
+}
+
+.empty__state {
+  padding: 40px 20px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground-3);
+  user-select: none;
+}
+
+/* Visitors metric cards go 2-per-row at this width, so Total users follows */
+@media (max-width: 1024px) {
+  .cards__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cards__row > .total__card,
+  .cards__row > .placeholder__card,
+  .cards__row > .stat__card:not(.total__card):not(.placeholder__card) {
+    grid-column: span 1;
+  }
+}
+
+/* Visitors metric cards go full width at this width, so Total users follows and the empty card is hidden */
+@media (max-width: 768px) {
+  .cards__row > .total__card {
+    grid-column: span 2;
+  }
+
+  .cards__row > .placeholder__card {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .cards__row {
+    grid-template-columns: 1fr;
+  }
+
+  .cards__row > .total__card {
+    grid-column: span 1;
+  }
+}
+
+/* Scales table: the items of each scale, one per line */
+.scale__items {
+  gap: 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.scale__item {
+  gap: 8px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.scale__item__name {
+  font-weight: 600;
+  color: var(--foreground-1);
+}
+
+.scale__item__meta {
+  font-size: 12px;
+  color: var(--foreground-3);
+}

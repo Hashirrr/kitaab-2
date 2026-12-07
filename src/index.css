@@ -1,0 +1,88 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Stardos+Stencil:wght@400;700&family=Lateef:wght@200;300;400;600;700&family=Google+Sans+Flex:opsz,wght@8..32,100..900&display=swap');
+
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+  --background-1: #dcdcdc;
+  --background-2: #e6e6e6;
+  --background-3: #f0f0f0;
+
+  --foreground-1: #3c3c3c;
+  --foreground-2: #505050;
+  --foreground-3: #646464;
+
+  --box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+  --box-shadow-hover: 0 0 10px rgba(0, 0, 0, 0.2);
+
+  --display-dark: none;
+  --display-light: block;
+
+  --hr-image: linear-gradient(to right, transparent, #505050 50%, transparent);
+  --separator-border: 1px solid rgba(0, 0, 0, 0.05);
+
+  --not-allowed-cursor: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cg fill=\'none\' stroke=\'%23505050\' stroke-width=\'3\' stroke-linecap=\'round\'%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'7.5\'/%3E%3Cline x1=\'6.7\' y1=\'17.3\' x2=\'17.3\' y2=\'6.7\'/%3E%3C/g%3E%3C/svg%3E')
+    12 12,
+    not-allowed;
+
+  --border: 3px solid rgba(0, 0, 0, 0.1);
+}
+
+html.dark {
+  --foreground-1: #f0f0f0;
+  --foreground-2: #e6e6e6;
+  --foreground-3: #dcdcdc;
+
+  --background-1: #646464;
+  --background-2: #505050;
+  --background-3: #3c3c3c;
+
+  --box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+  --box-shadow-hover: 0 0 10px rgba(0, 0, 0, 0.2);
+
+  --display-dark: block;
+  --display-light: none;
+
+  --hr-image: linear-gradient(to right, transparent, #e6e6e6 50%, transparent);
+  --separator-border: 1px solid rgba(255, 255, 255, 0.08);
+
+  --not-allowed-cursor: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\'%3E%3Cg fill=\'none\' stroke=\'%23E6E6E6\' stroke-width=\'3\' stroke-linecap=\'round\'%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'7.5\'/%3E%3Cline x1=\'6.7\' y1=\'17.3\' x2=\'17.3\' y2=\'6.7\'/%3E%3C/g%3E%3C/svg%3E')
+    12 12,
+    not-allowed;
+
+  --border: 2px solid rgba(255, 255, 255, 0.1);
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--background-2);
+}
+
+body {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  color: #212529;
+  overflow-x: hidden;
+  background-color: var(--background-2);
+  font-family: 'Google Sans Flex', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+}
+
+textarea, input, select, button {
+  font-size: inherit;
+  font-family: inherit;
+}

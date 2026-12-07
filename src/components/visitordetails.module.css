@@ -1,0 +1,179 @@
+.card {
+  width: 100%;
+  padding: 20px 24px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background: var(--background-2);
+}
+
+.card__title {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground-2);
+}
+
+.detail__grid {
+  margin: 0;
+  gap: 16px 24px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.detail__row {
+  gap: 4px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.detail__row dt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--foreground-3);
+}
+
+.detail__row dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--foreground-1);
+}
+
+.mono {
+  font-family: monospace;
+  font-size: 13px;
+}
+
+.capitalize {
+  text-transform: capitalize;
+}
+
+.badge__on,
+.badge__off {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.badge__on {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.badge__off {
+  color: var(--foreground-3);
+  background: var(--background-2);
+  border: 1px solid var(--background-1);
+}
+
+@media (max-width: 1024px) {
+  .detail__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .detail__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.description__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--foreground-1);
+}
+
+.item__list {
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  display: flex;
+  list-style: none;
+  flex-direction: column;
+}
+
+.item__row {
+  gap: 12px;
+  display: grid;
+  padding: 10px 12px;
+  font-size: 14px;
+  align-items: baseline;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--background-1);
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.item__current {
+  border-color: var(--foreground-3);
+}
+
+.item__order {
+  font-size: 12px;
+  color: var(--foreground-3);
+}
+
+.item__name {
+  font-weight: 600;
+  color: var(--foreground-1);
+}
+
+.item__desc {
+  color: var(--foreground-2);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .item__row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .item__desc {
+    grid-column: 2;
+  }
+}
+
+/* Popup tables fit the dialog: no horizontal scroll, long text is cut with an ellipsis */
+.fit__wrapper {
+  overflow-x: hidden;
+}
+
+.fit__wrapper .fit__table {
+  table-layout: fixed;
+}
+
+.fit__wrapper .fit__table th,
+.fit__wrapper .fit__table td {
+  padding-left: 12px;
+  padding-right: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fit__wrapper .fit__table td > div {
+  min-width: 0;
+}
+
+.fit__wrapper .fit__table td > div > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fit__wrapper .fit__table .fit__action {
+  padding-left: 8px;
+  padding-right: 8px;
+  overflow: visible;
+  text-overflow: clip;
+  text-align: center;
+}

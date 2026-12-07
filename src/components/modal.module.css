@@ -1,0 +1,70 @@
+.overlay {
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  position: fixed;
+  padding: 16px;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.modal {
+  gap: 16px;
+  width: 100%;
+  display: flex;
+  padding: 20px 24px;
+  max-width: 680px;
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: 8px;
+  flex-direction: column;
+  box-sizing: border-box;
+  box-shadow: var(--box-shadow);
+  background: var(--background-3);
+}
+
+.modal__lg {
+  max-width: 960px;
+}
+
+.modal__header {
+  gap: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.modal__title {
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--foreground-1);
+}
+
+.close__btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  flex-shrink: 0;
+  display: inline-flex;
+  cursor: pointer;
+  border-radius: 6px;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground-3);
+  background: transparent;
+}
+
+.close__btn:hover {
+  color: var(--foreground-1);
+  background: var(--background-2);
+}
+
+@media (max-width: 480px) {
+  .modal {
+    padding: 16px;
+  }
+}
