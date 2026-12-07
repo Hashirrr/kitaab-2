@@ -20,8 +20,8 @@ import logoNormal from './assets/logo.png';
 import logoNormalDark from './assets/logo-dark.png';
 import styles from './App.module.css';
 
-const ALLOWED_EMAIL = 'admin@kitaab.me';
-const ALLOWED_PASSWORD = '343713343713';
+const ALLOWED_EMAIL: string = import.meta.env.VITE_ADMIN_EMAIL ?? '';
+const ALLOWED_PASSWORD: string = import.meta.env.VITE_ADMIN_PASSWORD ?? '';
 const AUTH_TOKEN_KEY = 'backoffice_access_token';
 
 const DEVICE_COLORS: Record<string, string> = {

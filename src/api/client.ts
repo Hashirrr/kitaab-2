@@ -1,9 +1,7 @@
 import axios from 'axios';
 
 // Route through Vite proxy `/api` in development to eliminate browser CORS
-export const API_BASE_URL = import.meta.env.DEV
-  ? '/api'
-  : (import.meta.env.VITE_API_URL || 'https://api.kitaab.me');
+export const API_BASE_URL = import.meta.env.DEV ? '/api' : (import.meta.env.VITE_API_URL ?? '');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
