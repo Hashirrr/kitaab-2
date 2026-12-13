@@ -1,7 +1,8 @@
 ﻿import { useState } from 'react';
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
-import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList, FaHeadset } from 'react-icons/fa6';
+import { BiSupport } from 'react-icons/bi';
+import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList } from 'react-icons/fa6';
 import Hamburger from './Hamburger';
 import styles from './sidebar.module.css';
 import logoNormal from '../assets/logo.png';
@@ -69,7 +70,7 @@ export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarPr
     {
       tab: 'support',
       label: 'Support',
-      icon: <FaHeadset size={22} />,
+      icon: <BiSupport size={22} />,
     },
   ];
 
