@@ -17,8 +17,6 @@ interface InboxPayload {
   id: string;
   ts: number;
   text: string;
-  name: string;
-  email: string;
   userId: number | string;
 }
 
@@ -31,8 +29,6 @@ interface ThreadMessage {
 
 interface Conversation {
   userId: string;
-  name: string;
-  email: string;
   lastText: string;
   lastTs: number;
   unread: number;
@@ -83,7 +79,7 @@ export default function SupportView() {
           return previous;
         }
         const unread = isLive && selectedRef.current !== userId ? (existing?.unread ?? 0) + 1 : (existing?.unread ?? 0);
-        return { ...previous, [userId]: { userId, name: data.name, email: data.email, lastText: data.text, lastTs: data.ts, unread } };
+        return { ...previous, [userId]: { userId, lastText: data.text, lastTs: data.ts, unread } };
       });
     };
 
@@ -168,7 +164,7 @@ export default function SupportView() {
             className={clsx(styles.list__item, { [styles.is__active]: conversation.userId === selectedId })}
           >
             <div className={styles.list__top}>
-              <span className={styles.list__name}>{conversation.name || conversation.email}</span>
+              <span className={styles.list__name}>User {conversation.userId}</span>
               <span className={styles.list__time}>{formatDay(conversation.lastTs)}</span>
             </div>
             <div className={styles.list__bottom}>
@@ -185,8 +181,8 @@ export default function SupportView() {
         ) : (
           <>
             <header className={styles.chat__header}>
-              <span className={styles.list__name}>{selected.name || 'User'}</span>
-              <span className={styles.list__time}>{selected.email} · ID {selected.userId}</span>
+              <span className={styles.list__name}>User {selected.userId}</span>
+              
             </header>
             <div className={styles.messages}>
               {thread.map((message) => (
