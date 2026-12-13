@@ -3,7 +3,9 @@
   width: 100%;
   display: grid;
   min-height: 560px;
-  height: calc(100vh - 140px);
+  /* Page offset above is 72px (padding + header + gap); keep 16px at the bottom and cancel the layout's 72px bottom padding. */
+  margin-bottom: -56px;
+  height: calc(100vh - 88px);
   grid-template-columns: 320px minmax(0, 1fr);
 }
 
@@ -189,6 +191,7 @@
 @media (max-width: 800px) {
   .container {
     height: auto;
+    margin-bottom: 0;
     grid-template-columns: 1fr;
   }
 
