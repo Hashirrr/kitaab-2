@@ -2,9 +2,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { FaChevronRight } from 'react-icons/fa6';
 import styles from './users.module.css';
 import Pagination from './Pagination';
+import DatePicker from './DatePicker';
 import RecordDetails from './RecordDetails';
-import { fetchRecords } from '../api/records';
-import type { RecordItem } from '../api/records';
+import { fetchRecordsTable } from '../api/records';
+import type { RecordRow } from '../api/records';
+import { dayParams, idParam, useDebounced } from '../utils/serverFilters';
 
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
@@ -21,50 +23,57 @@ function formatDate(dateStr: string): string {
 const EMPTY_FILTERS = { id: '', scale: '', deed: '', created_at: '' };
 
 export default function RecordsView() {
-  const [records, setRecords] = useState<RecordItem[]>([]);
+  const [records, setRecords] = useState<RecordRow[]>([]);
+  const [recordsTotal, setRecordsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [selected, setSelected] = useState<RecordItem | null>(null);
+  const [selected, setSelected] = useState<RecordRow | null>(null);
   const limit = 10;
 
   const hasActiveFilters = Object.values(filters).some((v) => v !== '');
 
+  // Filters are applied by the server, across all pages
+  const debouncedFilters = useDebounced(filters);
+  const serverFilters = useMemo(
+    () => ({
+      record_id: idParam(debouncedFilters.id),
+      scale_item_id: idParam(debouncedFilters.scale),
+      deed_item_id: idParam(debouncedFilters.deed),
+      ...dayParams(debouncedFilters.created_at),
+    }),
+    [debouncedFilters]
+  );
+
   useEffect(() => {
     let isCancelled = false;
-    fetchRecords()
+    setFetching(true);
+    fetchRecordsTable(page, limit, serverFilters)
       .then((data) => {
-        if (!isCancelled) setRecords(data);
+        if (!isCancelled) {
+          setRecords(data.rows || []);
+          setRecordsTotal(data.total || 0);
+        }
       })
       .catch((err) => console.error('Failed to load records:', err))
       .finally(() => {
-        if (!isCancelled) setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+          setFetching(false);
+        }
       });
     return () => {
       isCancelled = true;
     };
-  }, []);
+  }, [page, serverFilters]);
 
   const handleFilterChange = (field: keyof typeof filters, value: string) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
     setPage(1);
   };
 
-  const filtered = useMemo(() => {
-    const includes = (value: string, filter: string) =>
-      value.toLowerCase().includes(filter.trim().toLowerCase());
-    return records.filter((r) => {
-      if (filters.id.trim() && !includes(`#${r.id}`, filters.id)) return false;
-      if (filters.scale.trim() && !includes(`#${r.scale.scale_item_id}`, filters.scale)) return false;
-      if (filters.deed.trim() && !includes(`#${r.deed.deed_item_id}`, filters.deed)) return false;
-      if (filters.created_at.trim() && !includes(formatDate(r.created_at), filters.created_at)) {
-        return false;
-      }
-      return true;
-    });
-  }, [records, filters]);
-
-  const pageRows = filtered.slice((page - 1) * limit, page * limit);
+  const filtered = records;
 
   return (
     <div className={styles.container}>
@@ -75,7 +84,7 @@ export default function RecordsView() {
             <span className={styles.card__title}>Total records</span>
             <hr className={styles.fading__line} />
           </div>
-          <span className={styles.card__value}>{records.length}</span>
+          <span className={styles.card__value}>{recordsTotal}</span>
         </div>
       </div>
 
@@ -83,16 +92,13 @@ export default function RecordsView() {
         <div className={styles.table__header}>
           <div className={styles.table__header__left}>
             <h3 className={styles.table__title}>Records</h3>
-            <span className={styles.tab__count}>{filtered.length}</span>
+            <span className={styles.tab__count}>{recordsTotal}</span>
           </div>
           {hasActiveFilters && (
             <button
               type="button"
               className={styles.clear__filters__btn}
-              onClick={() => {
-                setFilters(EMPTY_FILTERS);
-                setPage(1);
-              }}
+              onClick={() => setFilters(EMPTY_FILTERS)}
             >
               Clear filters
             </button>
@@ -104,11 +110,11 @@ export default function RecordsView() {
         <div className={styles.table__wrapper}>
           {loading ? (
             <div className={styles.loading__state}>Loading records...</div>
-          ) : records.length === 0 ? (
+          ) : filtered.length === 0 && !hasActiveFilters ? (
             <div className={styles.empty__state}>Nothing to show yet</div>
           ) : (
             <>
-              <table className={styles.table}>
+              <table className={styles.table} style={fetching ? { opacity: 0.6 } : undefined}>
                 <thead>
                   <tr>
                     <th>Record ID</th>
@@ -146,13 +152,7 @@ export default function RecordsView() {
                       />
                     </th>
                     <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
-                        placeholder="Filter date..."
-                        value={filters.created_at}
-                        onChange={(e) => handleFilterChange('created_at', e.target.value)}
-                      />
+                      <DatePicker value={filters.created_at} onChange={(v) => handleFilterChange('created_at', v)} />
                     </th>
                     <th></th>
                   </tr>
@@ -163,17 +163,17 @@ export default function RecordsView() {
                       <td colSpan={5} className={styles.empty__state}>No matching records</td>
                     </tr>
                   )}
-                  {pageRows.map((r) => (
-                    <tr key={r.id}>
-                      <td className={styles.mono}>#{r.id}</td>
-                      <td className={styles.mono}>#{r.scale.scale_item_id}</td>
-                      <td className={styles.mono}>#{r.deed.deed_item_id}</td>
+                  {filtered.map((r) => (
+                    <tr key={r.record_id}>
+                      <td className={styles.mono}>#{r.record_id}</td>
+                      <td className={styles.mono}>{r.scale_item_id ? `#${r.scale_item_id}` : '—'}</td>
+                      <td className={styles.mono}>#{r.deed_item_id}</td>
                       <td className={styles.date}>{formatDate(r.created_at)}</td>
                       <td className={styles.arrow__cell}>
                         <button
                           type="button"
                           className={styles.details__btn}
-                          aria-label={`View details for record ${r.id}`}
+                          aria-label={`View details for record ${r.record_id}`}
                           title="View details"
                           onClick={() => setSelected(r)}
                         >
@@ -187,7 +187,7 @@ export default function RecordsView() {
 
               <Pagination
                 currentPage={page}
-                totalItems={filtered.length}
+                totalItems={recordsTotal}
                 itemsPerPage={limit}
                 onPageChange={setPage}
               />

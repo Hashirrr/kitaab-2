@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import tableStyles from './table.module.css';
 import styles from './visitordetails.module.css';
-import { fetchDeedUser, deedCategory, DEED_CATEGORY_LABELS } from '../api/deeds';
+import { fetchDeedUser, DEED_CATEGORY_LABELS } from '../api/deeds';
 import type { DeedRow } from '../api/deeds';
 import type { UserRow } from '../api/users';
 
@@ -77,7 +77,7 @@ export default function DeedDetails({ deed, onClose }: DeedDetailsProps) {
       value: deed.parent_deed_item_id ? `#${deed.parent_deed_item_id}` : '—',
       mono: !!deed.parent_deed_item_id,
     },
-    { label: 'Category', value: DEED_CATEGORY_LABELS[deedCategory(deed)] },
+    { label: 'Category', value: DEED_CATEGORY_LABELS[deed.category_type] },
     { label: 'Order', value: String(deed.display_order) },
     { label: 'Created', value: formatDate(deed.created_at) },
   ];

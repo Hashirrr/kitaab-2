@@ -2,9 +2,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { FaChevronRight } from 'react-icons/fa6';
 import styles from './users.module.css';
 import Pagination from './Pagination';
+import DatePicker from './DatePicker';
 import ScaleDetails from './ScaleDetails';
 import { fetchScalesTable } from '../api/deeds';
 import type { ScaleRow } from '../api/deeds';
+import { dayParams, idParam, orderParams, useDebounced } from '../utils/serverFilters';
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return '—';
@@ -22,7 +24,6 @@ function formatDate(dateStr: string): string {
 const EMPTY_FILTERS = {
   deed_item_id: '',
   scale_item_id: '',
-  description: '',
   display_order: '',
   created_at: '',
 };
@@ -31,7 +32,8 @@ export default function ScalesView() {
   const [scales, setScales] = useState<ScaleRow[]>([]);
   const [scalesTotal, setScalesTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [selectedScale, setSelectedScale] = useState<ScaleRow | null>(null);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const limit = 10;
@@ -40,12 +42,25 @@ export default function ScalesView() {
 
   const handleFilterChange = (field: keyof typeof filters, value: string) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
+    setPage(1);
   };
+
+  // Filters are applied by the server, across all pages
+  const debouncedFilters = useDebounced(filters);
+  const serverFilters = useMemo(
+    () => ({
+      deed_item_id: idParam(debouncedFilters.deed_item_id),
+      scale_item_id: idParam(debouncedFilters.scale_item_id),
+      ...orderParams(debouncedFilters.display_order),
+      ...dayParams(debouncedFilters.created_at),
+    }),
+    [debouncedFilters]
+  );
 
   useEffect(() => {
     let isCancelled = false;
-    setLoading(true);
-    fetchScalesTable(page, limit)
+    setFetching(true);
+    fetchScalesTable(page, limit, serverFilters)
       .then((data) => {
         if (!isCancelled) {
           setScales(data.rows || []);
@@ -54,38 +69,18 @@ export default function ScalesView() {
       })
       .catch((err) => console.error('Failed to load scales table:', err))
       .finally(() => {
-        if (!isCancelled) setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+          setFetching(false);
+        }
       });
 
     return () => {
       isCancelled = true;
     };
-  }, [page]);
+  }, [page, serverFilters]);
 
-  // Filters apply to the rows of the current page only
-  const filteredScales = useMemo(() => {
-    const includes = (value: string, filter: string) =>
-      value.toLowerCase().includes(filter.trim().toLowerCase());
-
-    return scales.filter((row) => {
-      if (filters.deed_item_id.trim() && !includes(`#${row.deed_item_id}`, filters.deed_item_id)) {
-        return false;
-      }
-      if (filters.scale_item_id.trim() && !includes(`#${row.scale_item_id}`, filters.scale_item_id)) {
-        return false;
-      }
-      if (filters.description.trim() && !includes(row.description || '', filters.description)) {
-        return false;
-      }
-      if (filters.display_order.trim() && !includes(String(row.display_order), filters.display_order)) {
-        return false;
-      }
-      if (filters.created_at.trim() && !includes(formatDate(row.created_at), filters.created_at)) {
-        return false;
-      }
-      return true;
-    });
-  }, [scales, filters]);
+  const filteredScales = scales;
 
   return (
     <div className={styles.container}>
@@ -108,7 +103,7 @@ export default function ScalesView() {
           <div className={styles.table__header__left}>
             <h3 className={styles.table__title}>Scales</h3>
             <span className={styles.tab__count}>
-              {hasActiveFilters ? filteredScales.length : scalesTotal}
+              {scalesTotal}
             </span>
           </div>
 
@@ -132,12 +127,11 @@ export default function ScalesView() {
             <div className={styles.empty__state}>Nothing to show yet</div>
           ) : (
             <>
-              <table className={styles.table}>
+              <table className={styles.table} style={fetching ? { opacity: 0.6 } : undefined}>
                 <thead>
                   <tr>
                     <th>Deed item ID</th>
                     <th>Scale item ID</th>
-                    <th>Description</th>
                     <th>Order</th>
                     <th>Created</th>
                     <th className={styles.action__col}></th>
@@ -165,28 +159,13 @@ export default function ScalesView() {
                       <input
                         type="text"
                         className={styles.column__filter__input}
-                        placeholder="Filter description..."
-                        value={filters.description}
-                        onChange={(e) => handleFilterChange('description', e.target.value)}
-                      />
-                    </th>
-                    <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
                         placeholder="Order..."
                         value={filters.display_order}
                         onChange={(e) => handleFilterChange('display_order', e.target.value)}
                       />
                     </th>
                     <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
-                        placeholder="Filter date..."
-                        value={filters.created_at}
-                        onChange={(e) => handleFilterChange('created_at', e.target.value)}
-                      />
+                      <DatePicker value={filters.created_at} onChange={(v) => handleFilterChange('created_at', v)} />
                     </th>
                     <th></th>
                   </tr>
@@ -194,14 +173,13 @@ export default function ScalesView() {
                 <tbody>
                   {filteredScales.length === 0 && (
                     <tr>
-                      <td colSpan={6} className={styles.empty__state}>No matching scales</td>
+                      <td colSpan={5} className={styles.empty__state}>No matching scales</td>
                     </tr>
                   )}
                   {filteredScales.map((row) => (
                     <tr key={row.scale_item_id}>
                       <td className={styles.mono}>#{row.deed_item_id}</td>
                       <td className={styles.mono}>#{row.scale_item_id}</td>
-                      <td>{row.description || '—'}</td>
                       <td>{row.display_order}</td>
                       <td className={styles.date}>{formatDate(row.created_at)}</td>
                       <td className={styles.arrow__cell}>
@@ -232,7 +210,7 @@ export default function ScalesView() {
       </div>
 
       {selectedScale && (
-        <ScaleDetails scale={selectedScale} allScales={scales} onClose={() => setSelectedScale(null)} />
+        <ScaleDetails scale={selectedScale} onClose={() => setSelectedScale(null)} />
       )}
     </div>
   );

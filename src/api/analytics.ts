@@ -1,4 +1,5 @@
 import api from './client';
+import type { FilterParams } from '../utils/serverFilters';
 
 export interface SummaryData {
   clicks: number;
@@ -38,13 +39,10 @@ export interface VisitorItem {
 export interface VisitorsTableResponse {
   rows: VisitorItem[];
   total: number;
-  page: number;
-  limit: number;
 }
 
 export interface MessageItem {
   id: string;
-  visitor_id: string;
   name: string;
   email: string;
   phone: string | null;
@@ -56,13 +54,10 @@ export interface MessageItem {
 export interface MessagesTableResponse {
   rows: MessageItem[];
   total: number;
-  page: number;
-  limit: number;
 }
 
 export interface EmailItem {
   id: string;
-  visitor_id: string;
   email: string;
   created_at: string;
 }
@@ -70,8 +65,6 @@ export interface EmailItem {
 export interface EmailsTableResponse {
   rows: EmailItem[];
   total: number;
-  page: number;
-  limit: number;
 }
 
 export const fetchAnalyticsSummary = async (): Promise<AnalyticsSummaryResponse> => {
@@ -81,31 +74,59 @@ export const fetchAnalyticsSummary = async (): Promise<AnalyticsSummaryResponse>
 
 export const fetchVisitorsTable = async (
   page: number = 1,
-  limit: number = 10
+  limit: number = 10,
+  filters: FilterParams = {}
 ): Promise<VisitorsTableResponse> => {
-  const res = await api.get<VisitorsTableResponse>(
-    `/visitors/analytics?type=visitors_table&page=${page}&limit=${limit}`
-  );
-  return res.data;
+  const request = (params: FilterParams) =>
+    api.get<VisitorsTableResponse>('/visitors/analytics', {
+      params: { type: 'visitors_table', page, limit, ...params },
+    });
+  try {
+    return (await request(filters)).data;
+  } catch (err) {
+    // Backends without anonymous_id_search reject it: fall back to an exact anonymous_id match
+    const { anonymous_id_search, ...rest } = filters;
+    const status = (err as { response?: { status?: number } }).response?.status;
+    if (status === 400 && anonymous_id_search !== undefined) {
+      return (await request({ ...rest, anonymous_id: anonymous_id_search })).data;
+    }
+    throw err;
+  }
 };
 
 export const fetchMessagesTable = async (
   page: number = 1,
-  limit: number = 10
+  limit: number = 10,
+  filters: FilterParams = {}
 ): Promise<MessagesTableResponse> => {
-  const res = await api.get<MessagesTableResponse>(
-    `/visitors/analytics?type=visitor_messages_table&page=${page}&limit=${limit}`
-  );
-  return res.data;
+  const request = (params: FilterParams) =>
+    api.get<MessagesTableResponse>('/visitors/analytics', {
+      params: { type: 'visitor_messages_table', page, limit, ...params },
+    });
+  try {
+    return (await request(filters)).data;
+  } catch (err) {
+    // Backends without from_search reject it: search the email when it looks like one, else the name
+    const { from_search, ...rest } = filters;
+    const status = (err as { response?: { status?: number } }).response?.status;
+    if (status === 400 && from_search !== undefined) {
+      const term = String(from_search);
+      return (
+        await request({ ...rest, ...(term.includes('@') ? { email_search: term } : { name_search: term }) })
+      ).data;
+    }
+    throw err;
+  }
 };
 
 export const fetchEmailsTable = async (
   page: number = 1,
-  limit: number = 10
+  limit: number = 10,
+  filters: FilterParams = {}
 ): Promise<EmailsTableResponse> => {
-  const res = await api.get<EmailsTableResponse>(
-    `/visitors/analytics?type=visitor_emails_table&page=${page}&limit=${limit}`
-  );
+  const res = await api.get<EmailsTableResponse>('/visitors/analytics', {
+    params: { type: 'visitor_emails_table', page, limit, ...filters },
+  });
   return res.data;
 };
 
@@ -137,7 +158,6 @@ export interface VisitorEmailItem {
 }
 
 export interface AssociationResponse<T> {
-  anonymous_id: string;
   details: T[];
 }
 

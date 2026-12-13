@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { FaChevronRight } from 'react-icons/fa6';
 import styles from './table.module.css';
 import Pagination from './Pagination';
+import DatePicker from './DatePicker';
 import Dropdown from './Dropdown';
 import MessageModal from './MessageModal';
 import VisitorDetails from './VisitorDetails';
@@ -15,6 +16,8 @@ import type {
   MessageItem,
   EmailItem,
 } from '../api/analytics';
+import { dayParams, idParam, rangeParams, useDebounced } from '../utils/serverFilters';
+import type { FilterParams } from '../utils/serverFilters';
 
 export type TableTab = 'visitors' | 'messages' | 'emails';
 
@@ -88,114 +91,60 @@ export default function AnalyticsTables() {
   const hasMessageFilters = Object.values(messageFilters).some((v) => v !== '');
   const hasEmailFilters = Object.values(emailFilters).some((v) => v !== '');
 
-  // Filters apply to the rows of the current page only
-  const filteredVisitors = useMemo(() => {
-    return visitors.filter((v) => {
-      if (
-        visitorFilters.anonymous_id.trim() &&
-        !v.anonymous_id.toLowerCase().includes(visitorFilters.anonymous_id.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        visitorFilters.device_type !== 'all' &&
-        v.device_type.toLowerCase() !== visitorFilters.device_type.toLowerCase()
-      ) {
-        return false;
-      }
-      if (
-        visitorFilters.timezone.trim() &&
-        !v.timezone.toLowerCase().includes(visitorFilters.timezone.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        visitorFilters.number_of_visits.trim() &&
-        !String(v.number_of_visits).includes(visitorFilters.number_of_visits.trim())
-      ) {
-        return false;
-      }
-      if (
-        visitorFilters.navigations.trim() &&
-        !String(v.navigations).includes(visitorFilters.navigations.trim())
-      ) {
-        return false;
-      }
-      if (
-        visitorFilters.clicks.trim() &&
-        !String(v.clicks).includes(visitorFilters.clicks.trim())
-      ) {
-        return false;
-      }
-      if (
-        visitorFilters.last_visited.trim() &&
-        !formatDate(v.last_visited).toLowerCase().includes(visitorFilters.last_visited.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [visitors, visitorFilters]);
+  // Filters are applied by the server, across all pages
+  const exact = (value: string): number | undefined => idParam(value);
+  const text = (value: string): string | undefined => value.trim() || undefined;
 
-  const filteredMessages = useMemo(() => {
-    return messages.filter((m) => {
-      if (
-        messageFilters.from.trim() &&
-        !m.name.toLowerCase().includes(messageFilters.from.toLowerCase()) &&
-        !m.email.toLowerCase().includes(messageFilters.from.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        messageFilters.subject.trim() &&
-        !m.subject.toLowerCase().includes(messageFilters.subject.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        messageFilters.message.trim() &&
-        !m.message.toLowerCase().includes(messageFilters.message.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        messageFilters.phone.trim() &&
-        (!m.phone || !m.phone.toLowerCase().includes(messageFilters.phone.toLowerCase()))
-      ) {
-        return false;
-      }
-      if (
-        messageFilters.created_at.trim() &&
-        !formatDate(m.created_at).toLowerCase().includes(messageFilters.created_at.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [messages, messageFilters]);
+  const debouncedVisitorFilters = useDebounced(visitorFilters);
+  const debouncedMessageFilters = useDebounced(messageFilters);
+  const debouncedEmailFilters = useDebounced(emailFilters);
 
-  const filteredEmails = useMemo(() => {
-    return emails.filter((e) => {
-      if (
-        emailFilters.email.trim() &&
-        !e.email.toLowerCase().includes(emailFilters.email.toLowerCase())
-      ) {
-        return false;
-      }
-      if (
-        emailFilters.created_at.trim() &&
-        !formatDate(e.created_at).toLowerCase().includes(emailFilters.created_at.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [emails, emailFilters]);
+  const visitorParams = useMemo<FilterParams>(() => {
+    const f = debouncedVisitorFilters;
+    const range = (key: string, value: string): FilterParams => {
+      const n = exact(value);
+      return n === undefined ? {} : { [`${key}_min`]: n, [`${key}_max`]: n };
+    };
+    return {
+      anonymous_id_search: text(f.anonymous_id),
+      device_type: f.device_type === 'all' ? undefined : f.device_type,
+      timezone_search: text(f.timezone),
+      ...range('number_of_visits', f.number_of_visits),
+      ...range('navigations', f.navigations),
+      ...range('clicks', f.clicks),
+      ...rangeParams(f.last_visited, 'last_visited_from', 'last_visited_to'),
+    };
+  }, [debouncedVisitorFilters]);
 
-  // Tab badges show the filtered count of the current page while filtering, else the server total
-  const visitorsCount = hasVisitorFilters ? filteredVisitors.length : visitorsTotal;
-  const messagesCount = hasMessageFilters ? filteredMessages.length : messagesTotal;
-  const emailsCount = hasEmailFilters ? filteredEmails.length : emailsTotal;
+  const messageParams = useMemo<FilterParams>(() => {
+    const f = debouncedMessageFilters;
+    const from = f.from.trim();
+    return {
+      // "From" shows name and email: the server matches either one
+      from_search: from || undefined,
+      subject_search: text(f.subject),
+      message_search: text(f.message),
+      phone_search: text(f.phone),
+      ...dayParams(f.created_at),
+    };
+  }, [debouncedMessageFilters]);
+
+  const emailParams = useMemo<FilterParams>(
+    () => ({ email_search: text(debouncedEmailFilters.email), ...dayParams(debouncedEmailFilters.created_at) }),
+    [debouncedEmailFilters]
+  );
+
+  // Back to page 1 whenever the filters change
+  useEffect(() => setVisitorsPage(1), [visitorParams]);
+  useEffect(() => setMessagesPage(1), [messageParams]);
+  useEffect(() => setEmailsPage(1), [emailParams]);
+
+  const visitorsCount = visitorsTotal;
+  const messagesCount = messagesTotal;
+  const emailsCount = emailsTotal;
+  const filteredVisitors = visitors;
+  const filteredMessages = messages;
+  const filteredEmails = emails;
 
   const handleTabChange = (tab: TableTab) => {
     setActiveTab(tab);
@@ -208,7 +157,7 @@ export default function AnalyticsTables() {
   useEffect(() => {
     let isCancelled = false;
     setVisitorsLoading(true);
-    fetchVisitorsTable(visitorsPage, limit)
+    fetchVisitorsTable(visitorsPage, limit, visitorParams)
       .then((data) => {
         if (!isCancelled) {
           setVisitors(data.rows || []);
@@ -225,13 +174,13 @@ export default function AnalyticsTables() {
     return () => {
       isCancelled = true;
     };
-  }, [visitorsPage]);
+  }, [visitorsPage, visitorParams]);
 
   // Fetch messages
   useEffect(() => {
     let isCancelled = false;
     setMessagesLoading(true);
-    fetchMessagesTable(messagesPage, limit)
+    fetchMessagesTable(messagesPage, limit, messageParams)
       .then((data) => {
         if (!isCancelled) {
           setMessages(data.rows || []);
@@ -248,13 +197,13 @@ export default function AnalyticsTables() {
     return () => {
       isCancelled = true;
     };
-  }, [messagesPage]);
+  }, [messagesPage, messageParams]);
 
   // Fetch emails
   useEffect(() => {
     let isCancelled = false;
     setEmailsLoading(true);
-    fetchEmailsTable(emailsPage, limit)
+    fetchEmailsTable(emailsPage, limit, emailParams)
       .then((data) => {
         if (!isCancelled) {
           setEmails(data.rows || []);
@@ -271,7 +220,7 @@ export default function AnalyticsTables() {
     return () => {
       isCancelled = true;
     };
-  }, [emailsPage]);
+  }, [emailsPage, emailParams]);
 
   return (
     <div className={styles.tables__card}>
@@ -359,13 +308,13 @@ export default function AnalyticsTables() {
       {/* Table 1: Visitors */}
       {activeTab === 'visitors' && (
         <div className={styles.table__wrapper}>
-          {visitorsLoading ? (
+          {visitorsLoading && !hasVisitorFilters ? (
             <div className={styles.loading__state}>Loading visitors...</div>
           ) : filteredVisitors.length === 0 && !hasVisitorFilters ? (
             <div className={styles.empty__state}>Nothing to show yet</div>
           ) : (
             <>
-              <table className={styles.table}>
+              <table className={styles.table} style={visitorsLoading ? { opacity: 0.6 } : undefined}>
                 <thead>
                   <tr>
                     <th>Anonymous ID</th>
@@ -467,18 +416,10 @@ export default function AnalyticsTables() {
                       />
                     </th>
                     <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
-                        placeholder="Filter date..."
-                        value={visitorFilters.last_visited}
-                        onChange={(e) =>
-                          setVisitorFilters((prev) => ({
-                            ...prev,
-                            last_visited: e.target.value,
-                          }))
-                        }
-                      />
+                      <DatePicker
+  value={visitorFilters.last_visited}
+  onChange={(v) => setVisitorFilters((prev) => ({ ...prev, last_visited: v }))}
+/>
                     </th>
                     <th className={styles.details__cell}></th>
                   </tr>
@@ -531,13 +472,13 @@ export default function AnalyticsTables() {
       {/* Table 2: Messages */}
       {activeTab === 'messages' && (
         <div className={styles.table__wrapper}>
-          {messagesLoading ? (
+          {messagesLoading && !hasMessageFilters ? (
             <div className={styles.loading__state}>Loading messages...</div>
           ) : filteredMessages.length === 0 && !hasMessageFilters ? (
             <div className={styles.empty__state}>Nothing to show yet</div>
           ) : (
             <>
-              <table className={styles.table}>
+              <table className={styles.table} style={messagesLoading ? { opacity: 0.6 } : undefined}>
                 <thead>
                   <tr>
                     <th>From</th>
@@ -605,18 +546,10 @@ export default function AnalyticsTables() {
                       />
                     </th>
                     <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
-                        placeholder="Filter date..."
-                        value={messageFilters.created_at}
-                        onChange={(e) =>
-                          setMessageFilters((prev) => ({
-                            ...prev,
-                            created_at: e.target.value,
-                          }))
-                        }
-                      />
+                      <DatePicker
+  value={messageFilters.created_at}
+  onChange={(v) => setMessageFilters((prev) => ({ ...prev, created_at: v }))}
+/>
                     </th>
                     <th className={styles.details__cell}></th>
                   </tr>
@@ -668,13 +601,13 @@ export default function AnalyticsTables() {
       {/* Table 3: Emails */}
       {activeTab === 'emails' && (
         <div className={styles.table__wrapper}>
-          {emailsLoading ? (
+          {emailsLoading && !hasEmailFilters ? (
             <div className={styles.loading__state}>Loading emails...</div>
           ) : filteredEmails.length === 0 && !hasEmailFilters ? (
             <div className={styles.empty__state}>Nothing to show yet</div>
           ) : (
             <>
-              <table className={styles.table}>
+              <table className={styles.table} style={emailsLoading ? { opacity: 0.6 } : undefined}>
                 <thead>
                   <tr>
                     <th>Email</th>
@@ -696,18 +629,10 @@ export default function AnalyticsTables() {
                       />
                     </th>
                     <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
-                        placeholder="Filter date..."
-                        value={emailFilters.created_at}
-                        onChange={(e) =>
-                          setEmailFilters((prev) => ({
-                            ...prev,
-                            created_at: e.target.value,
-                          }))
-                        }
-                      />
+                      <DatePicker
+  value={emailFilters.created_at}
+  onChange={(v) => setEmailFilters((prev) => ({ ...prev, created_at: v }))}
+/>
                     </th>
                   </tr>
                 </thead>

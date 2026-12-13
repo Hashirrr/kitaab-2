@@ -1,4 +1,5 @@
 import api from './client';
+import type { FilterParams } from '../utils/serverFilters';
 
 export interface UserSummaryData {
   total_users: number;
@@ -19,8 +20,6 @@ export interface UserRow {
 export interface UsersTableResponse {
   rows: UserRow[];
   total: number;
-  page: number;
-  limit: number;
 }
 
 // GET /users/analytics?type=gender_ratio
@@ -31,7 +30,6 @@ interface GenderRatioResponse {
 
 // GET /users/analytics?type=age_distribution
 interface AgeDistributionResponse {
-  total: number;
   distribution: { age: number; count: number }[];
 }
 
@@ -44,14 +42,11 @@ export interface RawUserRow {
   email_verified: boolean;
   two_factor_enabled: boolean;
   last_login_at: string | null;
-  created_at: string;
 }
 
 interface RawUsersTableResponse {
   rows: RawUserRow[];
   total: number;
-  page: number;
-  limit: number;
 }
 
 function ageFromDob(dob: string | null): string {
@@ -97,10 +92,11 @@ export const fetchUsersSummary = async (): Promise<UserSummaryData> => {
 
 export const fetchUsersTable = async (
   page: number = 1,
-  limit: number = 10
+  limit: number = 10,
+  filters: FilterParams = {}
 ): Promise<UsersTableResponse> => {
   const res = await api.get<RawUsersTableResponse>('/users/analytics', {
-    params: { type: 'users_table', page, limit },
+    params: { type: 'users_table', page, limit, ...filters },
   });
   return { ...res.data, rows: (res.data.rows || []).map(toUserRow) };
 };
@@ -118,7 +114,6 @@ export interface UserVisitor {
 }
 
 interface VisitorsAssociationResponse {
-  id: number | string;
   details: UserVisitor[];
 }
 

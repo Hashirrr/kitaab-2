@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import styles from './users.module.css';
 import Pagination from './Pagination';
+import DatePicker from './DatePicker';
 import { FaChevronRight } from 'react-icons/fa6';
 import Dropdown from './Dropdown';
 import UserDetails from './UserDetails';
 import { fetchUsersSummary, fetchUsersTable } from '../api/users';
 import type { UserSummaryData, UserRow } from '../api/users';
+import { idParam, rangeParams, useDebounced } from '../utils/serverFilters';
 
 function formatDate(dateStr: string): string {
   try {
@@ -43,7 +45,8 @@ export default function UsersView() {
   const [usersTotal, setUsersTotal] = useState(0);
   const [selectedUser, setSelectedUser] = useState<UserRow | null>(null);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const limit = 10;
 
   // Individual column filters
@@ -66,6 +69,33 @@ export default function UsersView() {
     (v) => v !== '' && v !== 'all'
   );
 
+  // Filters are applied by the server, across all pages
+  const debouncedFilters = useDebounced(filters);
+  const serverFilters = useMemo(() => {
+    const f = debouncedFilters;
+    const params: Record<string, string | number | undefined> = {
+      id: idParam(f.id),
+      visitor_id: idParam(f.visitor_id),
+      gender: f.gender === 'all' ? undefined : f.gender,
+      email_verified: f.email_status === 'all' ? undefined : String(f.email_status === 'verified'),
+      two_factor_enabled: f.two_factor === 'all' ? undefined : String(f.two_factor === 'on'),
+    };
+    Object.assign(params, rangeParams(f.last_login, 'last_login_at_from', 'last_login_at_to'));
+    // Exact age N -> born after (today - (N+1) years) and on/before (today - N years)
+    const age = idParam(f.age);
+    if (age !== undefined) {
+      const iso = (years: number, extraDays = 0) => {
+        const d = new Date();
+        d.setFullYear(d.getFullYear() - years);
+        d.setDate(d.getDate() + extraDays);
+        return d.toISOString().slice(0, 10);
+      };
+      params.dob_from = iso(age + 1, 1);
+      params.dob_to = iso(age);
+    }
+    return params;
+  }, [debouncedFilters]);
+
   const resetFilters = () => {
     setFilters({
       id: '',
@@ -87,8 +117,8 @@ export default function UsersView() {
 
   useEffect(() => {
     let isCancelled = false;
-    setLoading(true);
-    fetchUsersTable(page, limit)
+    setFetching(true);
+    fetchUsersTable(page, limit, serverFilters)
       .then((data) => {
         if (!isCancelled) {
           setUsers(data.rows || []);
@@ -97,52 +127,18 @@ export default function UsersView() {
       })
       .catch(console.error)
       .finally(() => {
-        if (!isCancelled) setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+          setFetching(false);
+        }
       });
 
     return () => {
       isCancelled = true;
     };
-  }, [page]);
+  }, [page, serverFilters]);
 
-  const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      if (filters.id.trim() && !`#${u.id}`.toLowerCase().includes(filters.id.toLowerCase())) {
-        return false;
-      }
-      if (
-        filters.visitor_id.trim() &&
-        !`#${u.visitor_id}`.toLowerCase().includes(filters.visitor_id.toLowerCase())
-      ) {
-        return false;
-      }
-      if (filters.gender !== 'all' && u.gender.toLowerCase() !== filters.gender.toLowerCase()) {
-        return false;
-      }
-      if (filters.age.trim() && !u.age.toLowerCase().includes(filters.age.toLowerCase())) {
-        return false;
-      }
-      if (
-        filters.email_status !== 'all' &&
-        u.email_status.toLowerCase() !== filters.email_status.toLowerCase()
-      ) {
-        return false;
-      }
-      if (
-        filters.two_factor !== 'all' &&
-        u.two_factor.toLowerCase() !== filters.two_factor.toLowerCase()
-      ) {
-        return false;
-      }
-      if (
-        filters.last_login.trim() &&
-        !formatDate(u.last_login).toLowerCase().includes(filters.last_login.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [users, filters]);
+  const filteredUsers = users;
 
   const maxAgeCount = Math.max(...summary.age_distribution.map((a) => a.count), 1);
 
@@ -250,7 +246,7 @@ export default function UsersView() {
           <div className={styles.table__header__left}>
             <h3 className={styles.table__title}>All users</h3>
             <span className={styles.tab__count}>
-              {hasActiveFilters ? filteredUsers.length : usersTotal}
+              {usersTotal}
             </span>
           </div>
 
@@ -268,16 +264,16 @@ export default function UsersView() {
         <hr className={styles.fading__line} />
 
         <div className={styles.table__wrapper}>
-          {loading ? (
+          {loading && !hasActiveFilters ? (
             <div className={styles.loading__state}>Loading users...</div>
           ) : filteredUsers.length === 0 && !hasActiveFilters ? (
             <div className={styles.empty__state}>Nothing to show yet</div>
           ) : (
             <>
-              <table className={styles.table}>
+              <table className={styles.table} style={fetching ? { opacity: 0.6 } : undefined}>
                 <thead>
                   <tr>
-                    <th>ID</th>
+                    <th>User ID</th>
                     <th>Visitor ID</th>
                     <th>Gender</th>
                     <th>Age</th>
@@ -292,7 +288,7 @@ export default function UsersView() {
                       <input
                         type="text"
                         className={styles.column__filter__input}
-                        placeholder="Filter ID..."
+                        placeholder="Filter user ID..."
                         value={filters.id}
                         onChange={(e) => handleFilterChange('id', e.target.value)}
                       />
@@ -352,13 +348,7 @@ export default function UsersView() {
                       />
                     </th>
                     <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
-                        placeholder="Filter login..."
-                        value={filters.last_login}
-                        onChange={(e) => handleFilterChange('last_login', e.target.value)}
-                      />
+                      <DatePicker value={filters.last_login} onChange={(v) => handleFilterChange('last_login', v)} />
                     </th>
                     <th></th>
                   </tr>

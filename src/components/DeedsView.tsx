@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import styles from './users.module.css';
 import Pagination from './Pagination';
+import DatePicker from './DatePicker';
 import { FaChevronRight } from 'react-icons/fa6';
 import Dropdown from './Dropdown';
 import DeedDetails from './DeedDetails';
-import { fetchDeedsTable, deedCategory, DEED_CATEGORY_LABELS } from '../api/deeds';
+import { fetchDeedsCategory, fetchDeedsTable, DEED_CATEGORY_LABELS } from '../api/deeds';
 import type { DeedCategoryResponse, DeedRow } from '../api/deeds';
+import { dayParams, idParam, orderParams, useDebounced } from '../utils/serverFilters';
 
 const CATEGORY_COLORS: Record<string, string> = {
   hasanaat: '#505050',
@@ -39,10 +41,12 @@ const EMPTY_FILTERS = {
 };
 
 export default function DeedsView() {
+  const [category, setCategory] = useState<DeedCategoryResponse>({ total: 0, distribution: [] });
   const [deeds, setDeeds] = useState<DeedRow[]>([]);
   const [deedsTotal, setDeedsTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [selectedDeed, setSelectedDeed] = useState<DeedRow | null>(null);
   const limit = 10;
@@ -51,12 +55,33 @@ export default function DeedsView() {
 
   const handleFilterChange = (field: keyof typeof filters, value: string) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
+    setPage(1);
   };
+
+  // Filters are applied by the server, across all pages
+  const debouncedFilters = useDebounced(filters);
+  const serverFilters = useMemo(
+    () => ({
+      deed_item_id: idParam(debouncedFilters.deed_item_id),
+      deed_id: idParam(debouncedFilters.deed_id),
+      parent_deed_item_id: idParam(debouncedFilters.parent),
+      category_type: debouncedFilters.category === 'all' ? undefined : debouncedFilters.category,
+      ...orderParams(debouncedFilters.display_order),
+      ...dayParams(debouncedFilters.created_at),
+    }),
+    [debouncedFilters]
+  );
+
+  useEffect(() => {
+    fetchDeedsCategory()
+      .then(setCategory)
+      .catch((err) => console.error('Failed to load deeds category:', err));
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
-    setLoading(true);
-    fetchDeedsTable(page, limit)
+    setFetching(true);
+    fetchDeedsTable(page, limit, serverFilters)
       .then((data) => {
         if (!isCancelled) {
           setDeeds(data.rows || []);
@@ -65,59 +90,18 @@ export default function DeedsView() {
       })
       .catch((err) => console.error('Failed to load deeds table:', err))
       .finally(() => {
-        if (!isCancelled) setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+          setFetching(false);
+        }
       });
 
     return () => {
       isCancelled = true;
     };
-  }, [page]);
+  }, [page, serverFilters]);
 
-  // Filters apply to the rows of the current page only
-  const filteredDeeds = useMemo(() => {
-    const includes = (value: string, filter: string) =>
-      value.toLowerCase().includes(filter.trim().toLowerCase());
-
-    return deeds.filter((row) => {
-      if (filters.deed_item_id.trim() && !includes(`#${row.deed_item_id}`, filters.deed_item_id)) {
-        return false;
-      }
-      if (filters.deed_id.trim() && !includes(`#${row.deed_id}`, filters.deed_id)) return false;
-      if (
-        filters.parent.trim() &&
-        !includes(row.parent_deed_item_id ? `#${row.parent_deed_item_id}` : '—', filters.parent)
-      ) {
-        return false;
-      }
-      if (filters.category !== 'all' && deedCategory(row) !== filters.category) return false;
-      if (filters.display_order.trim() && !includes(String(row.display_order), filters.display_order)) {
-        return false;
-      }
-      if (filters.created_at.trim() && !includes(formatDate(row.created_at), filters.created_at)) {
-        return false;
-      }
-      return true;
-    });
-  }, [deeds, filters]);
-
-  // MOCK: the category API counts differently from the deeds table, so the chart is built
-  // from the table rows (same placeholder categories as the Category column).
-  const category: DeedCategoryResponse = useMemo(() => {
-    const counts: Record<string, number> = {};
-    deeds.forEach((row) => {
-      const key = deedCategory(row);
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    const total = deeds.length;
-    return {
-      total: deedsTotal || total,
-      distribution: Object.entries(counts).map(([category_type, count]) => ({
-        category_type,
-        count,
-        percentage: total ? Math.round((count / total) * 100) : 0,
-      })),
-    };
-  }, [deeds, deedsTotal]);
+  const filteredDeeds = deeds;
 
   const circumference = 2 * Math.PI * 42;
 
@@ -200,7 +184,7 @@ export default function DeedsView() {
           <div className={styles.table__header__left}>
             <h3 className={styles.table__title}>All deeds</h3>
             <span className={styles.tab__count}>
-              {hasActiveFilters ? filteredDeeds.length : deedsTotal}
+              {deedsTotal}
             </span>
           </div>
 
@@ -224,7 +208,7 @@ export default function DeedsView() {
             <div className={styles.empty__state}>Nothing to show yet</div>
           ) : (
             <>
-              <table className={styles.table}>
+              <table className={styles.table} style={fetching ? { opacity: 0.6 } : undefined}>
                 <thead>
                   <tr>
                     <th>Deed item ID</th>
@@ -285,13 +269,7 @@ export default function DeedsView() {
                       />
                     </th>
                     <th>
-                      <input
-                        type="text"
-                        className={styles.column__filter__input}
-                        placeholder="Filter date..."
-                        value={filters.created_at}
-                        onChange={(e) => handleFilterChange('created_at', e.target.value)}
-                      />
+                      <DatePicker value={filters.created_at} onChange={(v) => handleFilterChange('created_at', v)} />
                     </th>
                     <th></th>
                   </tr>
@@ -309,7 +287,7 @@ export default function DeedsView() {
                       <td className={styles.mono}>
                         {row.parent_deed_item_id ? `#${row.parent_deed_item_id}` : '—'}
                       </td>
-                      <td>{DEED_CATEGORY_LABELS[deedCategory(row)]}</td>
+                      <td>{DEED_CATEGORY_LABELS[row.category_type]}</td>
                       <td>{row.display_order}</td>
                       <td className={styles.date}>{formatDate(row.created_at)}</td>
                       <td className={styles.arrow__cell}>

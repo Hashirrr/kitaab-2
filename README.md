@@ -4,7 +4,7 @@ Admin dashboard for Kitaab. React 19, TypeScript, Vite, CSS modules.
 
 ```bash
 npm install
-npm run dev      # dev server; /api is proxied to https://api.kitaab.me
+npm run dev      # dev server; /api is proxied to https://kitaab-3.vercel.app
 npm run build
 ```
 
@@ -12,11 +12,11 @@ Pages: **Visitors** (visitors, messages, emails), **Users**, **Deeds**, **Scales
 
 ## API
 
-Base URL: `https://api.kitaab.me` (the dev server proxies `/api` to it).
+Base URL: `https://kitaab-3.vercel.app` (the dev server proxies `/api` to it).
 All calls except login need `Authorization: Bearer $TOKEN`.
 
 ```bash
-BASE=https://api.kitaab.me
+BASE=https://kitaab-3.vercel.app
 TOKEN=$(curl -s -X POST $BASE/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"<email>","password":"<password>","anonymous_id":"admin_backoffice"}' | jq -r .access_token)
@@ -48,7 +48,7 @@ curl "$BASE/users/analytics?type=users_table&page=1&limit=10" -H "Authorization:
 # User details popup: the visitor a user came from (id = visitor_id)
 curl "$BASE/users/analytics?type=visitors_association&id=<visitor_id>" -H "Authorization: Bearer $TOKEN"
 ```
-`users_table` rows: `id, visitor_id, gender, dob, email_verified, two_factor_enabled, last_login_at, created_at`. The UI turns `dob` into an age.
+`users_table` rows: `id, visitor_id, gender, dob, email_verified, two_factor_enabled, last_login_at`. The UI turns `dob` into an age.
 
 **Deeds**
 ```bash
@@ -59,68 +59,37 @@ curl "$BASE/deeds/analytics?type=deeds_table&page=1&limit=10"    -H "Authorizati
 curl "$BASE/deeds/analytics?type=users_association&id=<deed_item_id>"        -H "Authorization: Bearer $TOKEN"
 curl "$BASE/deeds/analytics?type=parent_deed_association&id=<deed_item_id>"  -H "Authorization: Bearer $TOKEN"
 ```
-`deeds_table` rows: `deed_item_id, deed_id, parent_deed_item_id, display_order, created_at`.
+`deeds_table` rows: `deed_item_id, deed_id, category_type, parent_deed_item_id, display_order, created_at`.
 
-### Mock data today
+### Deeds, Scales and Records
 
-| Where | What is mock | Source |
-|---|---|---|
-| Records page | everything (records, nested scale and deed) | `src/api/records.ts` |
-| Deeds: Category column, Deed/Record details | hasanaat/saiyyiaat, derived from the deed item ID (odd = hasanaat, even = saiyyiaat) | `deedCategory()` in `src/api/deeds.ts` |
-| Deeds: chart and "Total deeds" card | counted from the table rows, because `category` counts differently (it said 46 while the table had 2) | `src/components/DeedsView.tsx` |
-| Scales page | falls back to 2 mock rows if `scales_table` fails (console warning only) | `fetchScalesTable` in `src/api/deeds.ts` |
+All of these use `GET /deeds/analytics` (backend: `junk/backend/app4`):
 
-### Wanted from the backend
-
-**New**
-
-1. Records table
 ```bash
-curl "$BASE/records/analytics?type=records_table&page=1&limit=10" -H "Authorization: Bearer $TOKEN"
-```
-```json
-{
-  "rows": [
-    { "id": "1001", "scale_item_id": "247", "deed_item_id": "473", "created_at": "2026-12-01T14:02:11Z" }
-  ],
-  "total": 7, "page": 1, "limit": 10
-}
-```
-The Record details popup also needs the scale item and the deed item. Either nest them in each row (`scale: {...}`, `deed: {...}`, as the mock does) or provide the two lookups below.
+curl "$BASE/deeds/analytics?type=deeds_table&page=1&limit=10"   -H "Authorization: Bearer $TOKEN"
+curl "$BASE/deeds/analytics?type=scales_table&page=1&limit=10"  -H "Authorization: Bearer $TOKEN"
+curl "$BASE/deeds/analytics?type=records_table&page=1&limit=10" -H "Authorization: Bearer $TOKEN"
+curl "$BASE/deeds/analytics?type=category"                      -H "Authorization: Bearer $TOKEN"
 
-2. Deed item by ID
-```bash
-curl "$BASE/deeds/analytics?type=deed_item&id=<deed_item_id>" -H "Authorization: Bearer $TOKEN"
+# lookups used by the popups (same types, filtered)
+curl "$BASE/deeds/analytics?type=deeds_table&deed_item_id=<id>&limit=1"      -H "Authorization: Bearer $TOKEN"
+curl "$BASE/deeds/analytics?type=scales_table&scale_item_id=<id>&limit=1"    -H "Authorization: Bearer $TOKEN"
+curl "$BASE/deeds/analytics?type=scales_table&deed_item_id=<id>&limit=100"   -H "Authorization: Bearer $TOKEN"
+curl "$BASE/deeds/analytics?type=users_association&id=<deed_item_id>"        -H "Authorization: Bearer $TOKEN"
 ```
-Returns one `deeds_table` row, including `category_type`.
 
-3. Scale item by ID
-```bash
-curl "$BASE/deeds/analytics?type=scale_item&id=<scale_item_id>" -H "Authorization: Bearer $TOKEN"
-```
-Returns one `scales_table` row.
+Row shapes:
+- `deeds_table`: `deed_item_id, deed_id, category_type, parent_deed_item_id, display_order, created_at`
+- `scales_table` (one row per scale item): `scale_item_id, scale_id, deed_item_id, name, description, display_order, created_at`
+- `records_table`: `record_id, user_id, deed_item_id, scale_item_id (null for count deeds), count_value (null for scale deeds), date, created_at`
+- `category`: `{ total, distribution: [{ category_type, count, percentage }] }`, counted in deed items, so it matches the deeds table.
 
-**Changes to existing endpoints**
+Table responses are `{ rows, total }` and association responses are `{ details }`. Nothing else is returned.
 
-1. `deeds_table`: add `category_type` (`"hasanaat"` or `"saiyyiaat"`) to every row.
-2. `category`: make `total` and `distribution` match the deeds table.
-3. `scales_table`: must exist, one row per scale item:
-```bash
-curl "$BASE/deeds/analytics?type=scales_table&page=1&limit=10" -H "Authorization: Bearer $TOKEN"
-```
-```json
-{
-  "rows": [
-    {
-      "scale_item_id": "247", "scale_id": "87", "deed_item_id": "473",
-      "name": "YesYes", "description": "Completed", "display_order": 3,
-      "created_at": "2026-12-01T13:44:58.698Z"
-    }
-  ],
-  "total": 2, "page": 1, "limit": 10
-}
-```
-4. Total scales: add a count of distinct scales (for example `total_scales`). Today "Total scales" shows the number of scale items.
-5. Filters: when the filter API exists, accept the same column filters on every table so filtering covers all pages.
+### Mock data
 
-The endpoint names for the new calls (`records_table`, `deed_item`, `scale_item`) are proposals. Rename them to whatever the backend uses, then update the matching function in `src/api/`.
+None. Every page reads the live API.
+
+### Server-side filters (not used yet)
+
+The backend now accepts filters on these tables (for example `deed_item_id=`, `category_type=`, `created_at_from=`, `display_order_min=`, `*_search=`). The tables still filter the current page only; switching them to these parameters would filter across all pages.

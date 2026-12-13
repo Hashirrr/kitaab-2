@@ -8,6 +8,7 @@ import IconButton from './components/IconButton';
 import Sidebar from './components/Sidebar';
 import Snackbar from './components/Snackbar';
 import AnalyticsTables from './components/AnalyticsTables';
+import SupportView from './components/SupportView';
 import UsersView from './components/UsersView';
 import DeedsView from './components/DeedsView';
 import ScalesView from './components/ScalesView';
@@ -382,6 +383,10 @@ export default function App() {
 
               {currentTab === 'records' && (
                 <RecordsView />
+              )}
+
+              {currentTab === 'support' && (
+                <SupportView />
               )}
             </main>
           </div>

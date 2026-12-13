@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import tableStyles from './table.module.css';
 import styles from './visitordetails.module.css';
-import { fetchDeedParent, fetchDeedUser } from '../api/deeds';
+import {
+  DEED_CATEGORY_LABELS,
+  fetchDeedItem,
+  fetchDeedUser,
+  fetchScaleItemsOfDeed,
+} from '../api/deeds';
 import type { DeedRow, ScaleRow } from '../api/deeds';
 import type { UserRow } from '../api/users';
 
@@ -38,25 +43,27 @@ function DetailGrid({ items }: { items: Item[] }) {
   );
 }
 
-type DeedState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; parent: DeedRow | null; owner: UserRow | null };
+type LoadState<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
+
+interface DeedInfo {
+  deed: DeedRow | null;
+  owner: UserRow | null;
+}
 
 interface ScaleDetailsProps {
   scale: ScaleRow;
-  allScales: ScaleRow[];
   onClose: () => void;
 }
 
-export default function ScaleDetails({ scale, allScales, onClose }: ScaleDetailsProps) {
-  const [deedState, setDeedState] = useState<DeedState>({ status: 'loading' });
+export default function ScaleDetails({ scale, onClose }: ScaleDetailsProps) {
+  const [deedState, setDeedState] = useState<LoadState<DeedInfo>>({ status: 'loading' });
+  const [siblingsState, setSiblingsState] = useState<LoadState<ScaleRow[]>>({ status: 'loading' });
 
   useEffect(() => {
     let isCancelled = false;
-    Promise.all([fetchDeedParent(scale.deed_item_id), fetchDeedUser(scale.deed_item_id)])
-      .then(([parent, owner]) => {
-        if (!isCancelled) setDeedState({ status: 'ready', parent, owner });
+    Promise.all([fetchDeedItem(scale.deed_item_id), fetchDeedUser(scale.deed_item_id)])
+      .then(([deed, owner]) => {
+        if (!isCancelled) setDeedState({ status: 'ready', data: { deed, owner } });
       })
       .catch((err) => {
         console.error('Failed to load deed for scale:', err);
@@ -67,13 +74,51 @@ export default function ScaleDetails({ scale, allScales, onClose }: ScaleDetails
     };
   }, [scale.deed_item_id]);
 
+  useEffect(() => {
+    let isCancelled = false;
+    fetchScaleItemsOfDeed(scale.deed_item_id)
+      .then((rows) => {
+        if (!isCancelled) setSiblingsState({ status: 'ready', data: rows });
+      })
+      .catch((err) => {
+        console.error('Failed to load scales of deed:', err);
+        if (!isCancelled) setSiblingsState({ status: 'error' });
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [scale.deed_item_id]);
+
   const scaleItems: Item[] = [
     { label: 'Scale item ID', value: `#${scale.scale_item_id}`, mono: true },
     { label: 'Scale ID', value: `#${scale.scale_id}`, mono: true },
-    { label: 'Scale item name', value: scale.name },
     { label: 'Order', value: String(scale.display_order) },
     { label: 'Created', value: formatDate(scale.created_at) },
   ];
+
+  const renderSiblings = () => {
+    if (siblingsState.status === 'loading') {
+      return <div className={tableStyles.loading__state}>Loading...</div>;
+    }
+    if (siblingsState.status === 'error') {
+      return <div className={tableStyles.empty__state}>Could not load the scales</div>;
+    }
+    return (
+      <ul className={styles.item__list}>
+        {siblingsState.data.map((item) => (
+          <li
+            key={item.scale_item_id}
+            className={`${styles.item__row} ${
+              item.scale_item_id === scale.scale_item_id ? styles.item__current : ''
+            }`}
+          >
+            <span className={styles.item__order}>{item.display_order}</span>
+            <span className={styles.item__name}>{item.name}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   const renderDeed = () => {
     if (deedState.status === 'loading') {
@@ -82,40 +127,24 @@ export default function ScaleDetails({ scale, allScales, onClose }: ScaleDetails
     if (deedState.status === 'error') {
       return <div className={tableStyles.empty__state}>Could not load the deed</div>;
     }
-    const { parent, owner } = deedState;
+    const { deed, owner } = deedState.data;
     return (
       <DetailGrid
         items={[
           { label: 'Deed item ID', value: `#${scale.deed_item_id}`, mono: true },
+          { label: 'Deed ID', value: deed ? `#${deed.deed_id}` : '—', mono: !!deed },
           {
-            label: 'Parent deed item ID',
-            value: parent ? `#${parent.deed_item_id}` : '—',
-            mono: !!parent,
+            label: 'Parent deed ID',
+            value: deed?.parent_deed_item_id ? `#${deed.parent_deed_item_id}` : '—',
+            mono: !!deed?.parent_deed_item_id,
           },
+          { label: 'Category', value: deed ? DEED_CATEGORY_LABELS[deed.category_type] : '—' },
+          { label: 'Order', value: deed ? String(deed.display_order) : '—' },
           { label: 'Owner', value: owner ? `User #${owner.id}` : '—' },
         ]}
       />
     );
   };
-
-  const siblings = allScales
-    .filter((row) => row.deed_item_id === scale.deed_item_id)
-    .sort((x, y) => x.display_order - y.display_order);
-
-  const renderItems = () => (
-    <ul className={styles.item__list}>
-      {siblings.map((item) => (
-        <li
-          key={item.scale_item_id}
-          className={`${styles.item__row} ${item.scale_item_id === scale.scale_item_id ? styles.item__current : ''}`}
-        >
-          <span className={styles.item__order}>{item.display_order}</span>
-          <span className={styles.item__name}>{item.name}</span>
-          <span className={styles.item__desc}>{item.description || '—'}</span>
-        </li>
-      ))}
-    </ul>
-  );
 
   return (
     <Modal title="Scale details" size="lg" onClose={onClose}>
@@ -125,13 +154,8 @@ export default function ScaleDetails({ scale, allScales, onClose }: ScaleDetails
       </section>
 
       <section className={styles.card}>
-        <h2 className={styles.card__title}>Description</h2>
-        <p className={styles.description__text}>{scale.description || '—'}</p>
-      </section>
-
-      <section className={styles.card}>
         <h2 className={styles.card__title}>Scales of this deed</h2>
-        {renderItems()}
+        {renderSiblings()}
       </section>
 
       <section className={styles.card}>
