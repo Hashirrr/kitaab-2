@@ -5,19 +5,22 @@ import { IoSend } from 'react-icons/io5';
 import api from '../api/client';
 import styles from './support.module.css';
 
-// Chat protocol shared with the Kitaab app (no database, Ably only):
-//   support:inbox          users publish "message" here so conversations can be discovered.
-//   support:chat:{userId}  per-user channel: users publish "message", support publishes "reply".
-// Enable "Persist all messages" for the `support` namespace in the Ably dashboard,
-// otherwise Ably keeps history for only about two minutes.
+// Messages are saved by the backend and delivered live over Ably. This account can only listen:
+//   support:inbox          every new message from any user, used to keep the list current.
+//   support:chat:{userId}  one channel per user: "message" from the user, "reply" from support.
 const INBOX_CHANNEL = 'support:inbox';
-const HISTORY_LIMIT = '100';
 
-interface InboxPayload {
+interface ApiMessage {
   id: string;
   ts: number;
   text: string;
-  userId: number | string;
+  from_support: boolean;
+}
+
+interface ApiConversation {
+  user_id: number;
+  last_ts: number;
+  last_text: string;
 }
 
 interface ThreadMessage {
@@ -36,6 +39,14 @@ interface Conversation {
 
 type Status = 'connecting' | 'connected' | 'error';
 
+const toThreadMessage = ({ id, ts, text, from_support }: ApiMessage): ThreadMessage => ({ id, ts, text, fromSupport: from_support });
+
+const mergeThread = (current: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] => {
+  const known = new Set(current.map((message) => message.id));
+  const fresh = incoming.filter((message) => !known.has(message.id));
+  return fresh.length ? [...current, ...fresh].sort((a, b) => a.ts - b.ts) : current;
+};
+
 const formatTime = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const formatDay = (ts: number) => new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
@@ -50,9 +61,9 @@ export default function SupportView() {
   const threadEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const connectedAt = Date.now();
+    let cancelled = false;
     const realtime = new Ably.Realtime({
-      // Short-lived token from the backend. Only the configured support account gets full access.
+      // Short-lived token from the backend. Only the configured support account gets this access.
       authCallback: (_params, callback) => {
         api.get<{ role: string; token_request: Ably.TokenRequest }>('/support/token')
           .then((response) => {
@@ -60,33 +71,48 @@ export default function SupportView() {
             callback(null, response.data.token_request);
           })
           .catch((error) => {
-            setStatus('error');
+            if (!cancelled) setStatus('error');
             callback(error, null);
           });
       }
     });
     realtimeRef.current = realtime;
-    const inbox = realtime.channels.get(INBOX_CHANNEL, { params: { rewind: HISTORY_LIMIT } });
+    realtime.connection.on('failed', () => { if (!cancelled) setStatus('error'); });
 
     const onInbox = (message: Ably.Message) => {
-      if (message.name !== 'message') return;
-      const data = message.data as InboxPayload;
+      if (message.name !== 'message' && message.name !== 'reply') return;
+      const data = message.data as { text: string; ts: number; userId: number | string; fromSupport: boolean };
       const userId = String(data.userId);
-      const isLive = data.ts >= connectedAt;
       setConversations((previous) => {
         const existing = previous[userId];
-        if (existing && existing.lastTs > data.ts) {
-          return previous;
-        }
-        const unread = isLive && selectedRef.current !== userId ? (existing?.unread ?? 0) + 1 : (existing?.unread ?? 0);
+        const unread = !data.fromSupport && selectedRef.current !== userId ? (existing?.unread ?? 0) + 1 : (existing?.unread ?? 0);
         return { ...previous, [userId]: { userId, lastText: data.text, lastTs: data.ts, unread } };
       });
     };
 
-    inbox.subscribe(onInbox).then(() => setStatus('connected')).catch(() => setStatus('error'));
-    realtime.connection.on('failed', () => setStatus('error'));
+    const inbox = realtime.channels.get(INBOX_CHANNEL);
+    Promise.all([
+      inbox.subscribe(onInbox),
+      api.get<ApiConversation[]>('/support/conversations').then((response) => {
+        if (cancelled) return;
+        setConversations((previous) => {
+          const next = { ...previous };
+          for (const item of response.data) {
+            const userId = String(item.user_id);
+            const existing = next[userId];
+            if (!existing || existing.lastTs < item.last_ts) {
+              next[userId] = { userId, lastText: item.last_text, lastTs: item.last_ts, unread: existing?.unread ?? 0 };
+            }
+          }
+          return next;
+        });
+      })
+    ])
+      .then(() => { if (!cancelled) setStatus('connected'); })
+      .catch(() => { if (!cancelled) setStatus('error'); });
 
     return () => {
+      cancelled = true;
       inbox.unsubscribe(onInbox);
       realtime.close();
       realtimeRef.current = null;
@@ -96,21 +122,24 @@ export default function SupportView() {
   useEffect(() => {
     const realtime = realtimeRef.current;
     if (!selectedId || !realtime) return;
-    const chat = realtime.channels.get(`support:chat:${selectedId}`, { params: { rewind: HISTORY_LIMIT } });
+    let cancelled = false;
+    const chat = realtime.channels.get(`support:chat:${selectedId}`);
+    const addToThread = (messages: ThreadMessage[]) => {
+      if (cancelled) return;
+      setThreadState((previous) => ({ id: selectedId, messages: mergeThread(previous.id === selectedId ? previous.messages : [], messages) }));
+    };
     const onMessage = (message: Ably.Message) => {
       if (message.name !== 'message' && message.name !== 'reply') return;
-      const data = message.data as { id: string; text: string; ts: number };
-      setThreadState((previous) => {
-        const messages = previous.id === selectedId ? previous.messages : [];
-        if (messages.some((item) => item.id === data.id)) return previous;
-        return {
-          id: selectedId,
-          messages: [...messages, { id: data.id, ts: data.ts, text: data.text, fromSupport: message.name === 'reply' }].sort((a, b) => a.ts - b.ts)
-        };
-      });
+      const { id, text, ts } = message.data as { id: string; text: string; ts: number };
+      addToThread([{ id, text, ts, fromSupport: message.name === 'reply' }]);
     };
-    chat.subscribe(onMessage).catch(() => setStatus('error'));
+    // Listen first, then load history, so a message arriving in between is not lost (ids de-duplicate).
+    chat.subscribe(onMessage).catch(() => { if (!cancelled) setStatus('error'); });
+    api.get<ApiMessage[]>(`/support/conversations/${selectedId}/messages`)
+      .then((response) => addToThread(response.data.map(toThreadMessage)))
+      .catch(() => { if (!cancelled) setStatus('error'); });
     return () => {
+      cancelled = true;
       chat.unsubscribe(onMessage);
       realtime.channels.release(`support:chat:${selectedId}`);
     };
@@ -132,15 +161,11 @@ export default function SupportView() {
 
   const reply = async () => {
     const text = draft.trim();
-    const realtime = realtimeRef.current;
-    if (!text || !selectedId || !realtime) return;
+    if (!text || !selectedId) return;
     setDraft('');
     try {
-      await realtime.channels.get(`support:chat:${selectedId}`).publish('reply', {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        text,
-        ts: Date.now()
-      });
+      const { data } = await api.post<ApiMessage>(`/support/conversations/${selectedId}/messages`, { message: text });
+      setThreadState((previous) => ({ id: selectedId, messages: mergeThread(previous.id === selectedId ? previous.messages : [], [toThreadMessage(data)]) }));
     } catch {
       setDraft(text);
     }
@@ -182,7 +207,6 @@ export default function SupportView() {
           <>
             <header className={styles.chat__header}>
               <span className={styles.list__name}>User {selected.userId}</span>
-              
             </header>
             <div className={styles.messages}>
               {thread.map((message) => (
