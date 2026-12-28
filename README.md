@@ -8,7 +8,7 @@ npm run dev      # dev server; /api is proxied to https://kitaab-3.vercel.app
 npm run build
 ```
 
-Pages: **Visitors** (visitors, messages, emails), **Users**, **Deeds**, **Scales**, **Records**.
+Pages: **Visitors** (visitors, messages, emails), **Users**, **Deeds**, **Scales**, **Records**, **Recommendations** (send a deed to chosen users), **Support**.
 
 ## API
 
@@ -85,6 +85,14 @@ Row shapes:
 - `category`: `{ total, distribution: [{ category_type, count, percentage }] }`, counted in deed items, so it matches the deeds table.
 
 Table responses are `{ rows, total }` and association responses are `{ details }`. Nothing else is returned.
+
+**Recommendations**
+```bash
+# Support account only (SUPPORT_AGENT_EMAIL). Sends for real: a notification in the app plus a push. Max 1000 users.
+curl -X POST "$BASE/notifications/recommendations" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"user_ids":[1],"data":{"key":"hasanaat-morning-walk","category":"hasanaat","deed":{"name":"Morning walk"},"scale":{"type":"count"}}}'
+```
+Returns `{ created }`. The key is made from the category and deed name; a user already sent that key is skipped.
 
 ### Mock data
 

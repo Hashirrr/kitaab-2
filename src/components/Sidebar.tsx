@@ -2,13 +2,13 @@
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { BiSupport } from 'react-icons/bi';
-import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList } from 'react-icons/fa6';
+import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList, FaPaperPlane } from 'react-icons/fa6';
 import Hamburger from './Hamburger';
 import styles from './sidebar.module.css';
 import logoNormal from '../assets/logo.png';
 import logoNormalDark from '../assets/logo-dark.png';
 
-export type NavTab = 'visitors' | 'users' | 'deeds' | 'scales' | 'records' | 'support';
+export type NavTab = 'visitors' | 'users' | 'deeds' | 'scales' | 'records' | 'recommendations' | 'support';
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -66,6 +66,11 @@ export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarPr
       tab: 'records',
       label: 'Records',
       icon: <FaClipboardList size={22} />,
+    },
+    {
+      tab: 'recommendations',
+      label: 'Recommend',
+      icon: <FaPaperPlane size={20} />,
     },
     {
       tab: 'support',

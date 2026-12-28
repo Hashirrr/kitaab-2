@@ -13,6 +13,7 @@ import UsersView from './components/UsersView';
 import DeedsView from './components/DeedsView';
 import ScalesView from './components/ScalesView';
 import RecordsView from './components/RecordsView';
+import RecommendationsView from './components/RecommendationsView';
 import api from './api/client';
 import { fetchAnalyticsSummary } from './api/analytics';
 import type { NavTab } from './components/Sidebar';
@@ -383,6 +384,10 @@ export default function App() {
 
               {currentTab === 'records' && (
                 <RecordsView />
+              )}
+
+              {currentTab === 'recommendations' && (
+                <RecommendationsView />
               )}
 
               {currentTab === 'support' && (
