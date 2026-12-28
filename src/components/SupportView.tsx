@@ -1,6 +1,6 @@
 import * as Ably from 'ably';
 import clsx from 'clsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { IoSend } from 'react-icons/io5';
 import api from '../api/client';
 import styles from './support.module.css';
@@ -49,6 +49,18 @@ const mergeThread = (current: ThreadMessage[], incoming: ThreadMessage[]): Threa
 
 const formatTime = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const formatDay = (ts: number) => new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const isSameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+const formatMessageDate = (ts: number) => {
+  const date = new Date(ts);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.getFullYear() === today.getFullYear()
+    ? date.toLocaleDateString([], { month: 'short', day: 'numeric' })
+    : date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+};
 
 export default function SupportView() {
   const [status, setStatus] = useState<Status>('connecting');
@@ -209,12 +221,23 @@ export default function SupportView() {
               <span className={styles.list__name}>User {selected.userId}</span>
             </header>
             <div className={styles.messages}>
-              {thread.map((message) => (
-                <div key={message.id} className={clsx(styles.message, message.fromSupport ? styles.self : styles.other)}>
-                  <div className={styles.bubble}>{message.text}</div>
-                  <span className={styles.message__time}>{formatTime(message.ts)}</span>
-                </div>
-              ))}
+              {thread.map((message, index) => {
+                const previous = thread[index - 1];
+                const showDate = !previous || !isSameDay(previous.ts, message.ts);
+                return (
+                  <Fragment key={message.id}>
+                    {showDate && (
+                      <div className={styles.date__divider}>
+                        <span>{formatMessageDate(message.ts)}</span>
+                      </div>
+                    )}
+                    <div className={clsx(styles.message, message.fromSupport ? styles.self : styles.other)}>
+                      <div className={styles.bubble}>{message.text}</div>
+                      <span className={styles.message__time}>{formatTime(message.ts)}</span>
+                    </div>
+                  </Fragment>
+                );
+              })}
               <div ref={threadEndRef} />
             </div>
             <div className={styles.composer}>
