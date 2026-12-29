@@ -386,7 +386,7 @@ export default function App() {
                 <RecordsView />
               )}
 
-              {currentTab === 'recommendations' && (
+              {currentTab === 'notifications' && (
                 <RecommendationsView />
               )}
 

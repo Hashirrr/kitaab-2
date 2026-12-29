@@ -20,7 +20,6 @@ export interface DeedRecommendationPayload {
     key: string;
     category: DeedCategory;
     deed: { name: string; description?: string; children?: RecommendationItem[] };
-    labels?: { children?: string; scale?: string };
     scale: { type: RecommendationScaleType; items?: RecommendationItem[] };
   };
 }

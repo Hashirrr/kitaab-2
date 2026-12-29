@@ -21,10 +21,8 @@ const EMPTY_FORM = {
   description: '',
   title: '',
   children: [] as string[],
-  childrenLabel: '',
   scaleType: 'scale' as RecommendationScaleType,
   scaleItems: [] as string[],
-  scaleLabel: '',
 };
 
 const toItems = (names: string[]): RecommendationItem[] => names.map((name, i) => ({ name, display_order: i + 1 }));
@@ -56,20 +54,12 @@ export default function RecommendationsView() {
 
   const name = form.name.trim();
   const isScale = form.scaleType === 'scale';
-  const missing = !name
-    ? 'Enter a deed name'
-    : isScale && form.scaleItems.length === 0
-      ? 'Add at least one scale option'
-      : selected.size === 0
-        ? 'Select at least one user'
-        : '';
+  const canSend = !!name && (!isScale || form.scaleItems.length > 0) && selected.size > 0;
   const title = form.title.trim() || (form.category === 'hasanaat' ? `Add ${name || '…'} to your deeds?` : `Track ${name || '…'} in Sayyi'aat?`);
 
   const send = async () => {
     setSending(true);
     try {
-      const childrenLabel = form.children.length ? form.childrenLabel.trim() : '';
-      const scaleLabel = form.scaleLabel.trim();
       const { created } = await sendDeedRecommendation({
         user_ids: [...selected],
         title: form.title.trim() || undefined,
@@ -81,7 +71,6 @@ export default function RecommendationsView() {
             description: form.description.trim() || undefined,
             children: form.children.length ? toItems(form.children) : undefined,
           },
-          labels: childrenLabel || scaleLabel ? { children: childrenLabel || undefined, scale: scaleLabel || undefined } : undefined,
           scale: { type: form.scaleType, items: isScale ? toItems(form.scaleItems) : undefined },
         },
       });
@@ -101,97 +90,67 @@ export default function RecommendationsView() {
     <div className={tableStyles.container}>
       <Snackbar open={!!toast} message={toast} duration={6000} onClose={() => setToast('')} />
 
-      <div className={styles.columns}>
-        <section className={styles.card}>
-          <h3 className={tableStyles.table__title}>Deed</h3>
-          <hr className={tableStyles.fading__line} />
+      <section className={styles.card}>
+        <h3 className={tableStyles.table__title}>Deed</h3>
+        <hr className={tableStyles.fading__line} />
 
-          <div className={styles.row}>
-            <Input required label="Deed name" value={form.name} placeholder="e.g. Sunnah prayers" onChange={(e) => set('name', e.target.value)} />
-            <div className={styles.field}>
-              <span className={styles.label}>Category</span>
-              <Dropdown
-                size="md"
-                value={form.category}
-                onChange={(value) => set('category', value as DeedCategory)}
-                options={Object.entries(DEED_CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
-              />
-            </div>
-          </div>
-
+        <div className={styles.row}>
+          <Input required label="Deed name" value={form.name} placeholder="e.g. Sunnah prayers" onChange={(e) => set('name', e.target.value)} />
           <div className={styles.field}>
-            <label htmlFor="recommendation_description" className={styles.label}>Description</label>
-            <textarea
-              rows={3}
-              value={form.description}
-              id="recommendation_description"
-              className={styles.textarea}
-              placeholder="Shown on the card and in the notification"
-              onChange={(e) => set('description', e.target.value)}
-            />
-          </div>
-
-          <Input label="Notification title" value={form.title} placeholder={title} onChange={(e) => set('title', e.target.value)} />
-
-          <ItemsInput label="Sub-deeds" items={form.children} placeholder="e.g. Fajr, then press Enter" onChange={(items) => set('children', items)} />
-          {form.children.length > 0 && (
-            <Input label="Sub-deeds heading" value={form.childrenLabel} placeholder="e.g. Daily prayers" onChange={(e) => set('childrenLabel', e.target.value)} />
-          )}
-
-          <div className={styles.field}>
-            <span className={styles.label}>Measured by</span>
+            <span className={styles.label}>Category</span>
             <Dropdown
               size="md"
-              value={form.scaleType}
-              onChange={(value) => set('scaleType', value as RecommendationScaleType)}
-              options={[
-                { value: 'scale', label: 'Scale (choose an option)' },
-                { value: 'count', label: 'Count (enter a number)' },
-              ]}
+              value={form.category}
+              onChange={(value) => set('category', value as DeedCategory)}
+              options={Object.entries(DEED_CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
             />
           </div>
-          {isScale && (
-            <ItemsInput required label="Scale options" items={form.scaleItems} placeholder="e.g. Prayed, then press Enter" onChange={(items) => set('scaleItems', items)} />
-          )}
-          <Input label="Scale heading" value={form.scaleLabel} placeholder="e.g. Track each prayer as" onChange={(e) => set('scaleLabel', e.target.value)} />
-        </section>
+        </div>
 
-        <section className={clsx(styles.card, styles.preview)}>
-          <h3 className={tableStyles.table__title}>Preview</h3>
-          <hr className={tableStyles.fading__line} />
-          <p className={styles.preview__title}>{title}</p>
-          {form.description.trim() && <p className={styles.preview__text}>{form.description.trim()}</p>}
-          <dl className={styles.preview__list}>
-            <dt>Deed type</dt>
-            <dd><span className={styles.chip}>{DEED_CATEGORY_LABELS[form.category]}</span></dd>
-            {form.children.length > 0 && (
-              <>
-                <dt>{form.childrenLabel.trim() || 'Includes'}</dt>
-                <dd>{form.children.map((item) => <span key={item} className={styles.chip}>{item}</span>)}</dd>
-              </>
-            )}
-            <dt>{form.scaleLabel.trim() || 'Measured as'}</dt>
-            <dd>
-              {isScale
-                ? form.scaleItems.length > 0 ? form.scaleItems.map((item) => <span key={item} className={styles.chip}>{item}</span>) : '—'
-                : 'A number you enter each day'}
-            </dd>
-          </dl>
-        </section>
-      </div>
+        <div className={styles.field}>
+          <label htmlFor="recommendation_description" className={styles.label}>Description</label>
+          <textarea
+            rows={3}
+            value={form.description}
+            id="recommendation_description"
+            className={styles.textarea}
+            placeholder="Shown on the card and in the notification"
+            onChange={(e) => set('description', e.target.value)}
+          />
+        </div>
+
+        <Input label="Notification title" value={form.title} placeholder={title} onChange={(e) => set('title', e.target.value)} />
+
+        <ItemsInput label="Sub-deeds" items={form.children} placeholder="e.g. Fajr, then press Enter" onChange={(items) => set('children', items)} />
+
+        <div className={styles.field}>
+          <span className={styles.label}>Measured by</span>
+          <Dropdown
+            size="md"
+            value={form.scaleType}
+            onChange={(value) => set('scaleType', value as RecommendationScaleType)}
+            options={[
+              { value: 'scale', label: 'Scale (choose an option)' },
+              { value: 'count', label: 'Count (enter a number)' },
+            ]}
+          />
+        </div>
+        {isScale && (
+          <ItemsInput required label="Scale options" items={form.scaleItems} placeholder="e.g. Prayed, then press Enter" onChange={(items) => set('scaleItems', items)} />
+        )}
+      </section>
 
       <RecipientsTable selected={selected} onChange={setSelected} onError={setToast} />
 
       <div className={styles.footer}>
-        <span className={styles.hint}>{missing}</span>
-        <button type="button" disabled={!!missing} onClick={() => setConfirming(true)} className={clsx(appStyles.btn, appStyles.primary__btn, styles.send)}>
+        <button type="button" disabled={!canSend} onClick={() => setConfirming(true)} className={clsx(appStyles.btn, appStyles.primary__btn, styles.send)}>
           Send
         </button>
       </div>
 
       {confirming && (
         <Modal title="Send recommendation?" onClose={() => { if (!sending) setConfirming(false); }}>
-          <p className={styles.preview__text}>
+          <p className={styles.confirm__text}>
             “{name}” will be sent to {plural(selected.size)}. This cannot be undone. Anyone already sent this deed is skipped.
           </p>
           <div className={styles.footer}>
