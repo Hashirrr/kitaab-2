@@ -14,7 +14,6 @@ export interface RecommendationItem {
 // POST /notifications/recommendations  (support account only)
 export interface DeedRecommendationPayload {
   user_ids: number[];
-  title?: string;
   data: {
     // A user is never sent the same key twice
     key: string;

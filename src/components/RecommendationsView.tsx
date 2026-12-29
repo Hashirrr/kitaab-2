@@ -19,7 +19,6 @@ const EMPTY_FORM = {
   name: '',
   category: 'hasanaat' as DeedCategory,
   description: '',
-  title: '',
   children: [] as string[],
   scaleType: 'scale' as RecommendationScaleType,
   scaleItems: [] as string[],
@@ -55,14 +54,12 @@ export default function RecommendationsView() {
   const name = form.name.trim();
   const isScale = form.scaleType === 'scale';
   const canSend = !!name && (!isScale || form.scaleItems.length > 0) && selected.size > 0;
-  const title = form.title.trim() || (form.category === 'hasanaat' ? `Add ${name || '…'} to your deeds?` : `Track ${name || '…'} in Sayyi'aat?`);
 
   const send = async () => {
     setSending(true);
     try {
       const { created } = await sendDeedRecommendation({
         user_ids: [...selected],
-        title: form.title.trim() || undefined,
         data: {
           key: toKey(form.category, name),
           category: form.category,
@@ -118,8 +115,6 @@ export default function RecommendationsView() {
             onChange={(e) => set('description', e.target.value)}
           />
         </div>
-
-        <Input label="Notification title" value={form.title} placeholder={title} onChange={(e) => set('title', e.target.value)} />
 
         <ItemsInput label="Sub-deeds" items={form.children} placeholder="e.g. Fajr, then press Enter" onChange={(items) => set('children', items)} />
 
