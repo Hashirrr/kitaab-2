@@ -1,8 +1,8 @@
-﻿import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+﻿import { useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import clsx from 'clsx';
 import { BiSupport } from 'react-icons/bi';
-import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList, FaBell, FaChevronRight, FaEllipsis } from 'react-icons/fa6';
+import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList, FaBell, FaCaretDown } from 'react-icons/fa6';
 import Hamburger from './Hamburger';
 import styles from './sidebar.module.css';
 import logoNormal from '../assets/logo.png';
@@ -38,7 +38,7 @@ function SidebarItem({ text, icon, isActive, onClick }: SidebarItemProps) {
   );
 }
 
-// Pages after these go in the "More" menu
+// How many pages show at once; the caret slides to the rest
 const VISIBLE_ITEMS = 5;
 
 interface SidebarEntry {
@@ -47,87 +47,9 @@ interface SidebarEntry {
   icon: ReactNode;
 }
 
-interface SidebarGroupProps {
-  text: string;
-  icon: ReactNode;
-  items: SidebarEntry[];
-  currentTab: NavTab;
-  onSelect: (tab: NavTab) => void;
-}
-
-// One sidebar item that opens a small menu beside the sidebar
-function SidebarGroup({ text, icon, items, currentTab, onSelect }: SidebarGroupProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-  const isOpen = position !== null;
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const close = () => setPosition(null);
-    const onMouseDown = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) close();
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKeyDown);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('resize', close);
-    };
-  }, [isOpen]);
-
-  const toggle = () => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    setPosition(isOpen || !rect ? null : { top: rect.top, left: rect.right + 18 });
-  };
-
-  return (
-    <div ref={containerRef}>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={isOpen}
-        className={clsx(styles.item__container, {
-          [styles.is__active]: items.some((item) => item.tab === currentTab),
-        })}
-      >
-        <span className={styles.item__icon}>{icon}</span>
-        <span className={clsx(styles.item__text, styles.group__text)}>
-          {text}
-          <FaChevronRight size={8} />
-        </span>
-      </button>
-
-      {position && (
-        <div className={styles.group__menu} style={position}>
-          {items.map((item) => (
-            <button
-              key={item.tab}
-              type="button"
-              onClick={() => {
-                setPosition(null);
-                onSelect(item.tab);
-              }}
-              className={clsx(styles.group__option, {
-                [styles.is__active]: currentTab === item.tab,
-              })}
-            >
-              <span className={styles.item__icon}>{item.icon}</span>
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [showRest, setShowRest] = useState(false);
 
   const items: SidebarEntry[] = [
     {
@@ -158,7 +80,7 @@ export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarPr
     {
       tab: 'notifications',
       label: 'Notifications',
-      icon: <FaBell size={20} />,
+      icon: <FaBell size={22} />,
     },
     {
       tab: 'support',
@@ -166,6 +88,9 @@ export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarPr
       icon: <BiSupport size={22} />,
     },
   ];
+
+  const firstVisible = showRest ? items.length - VISIBLE_ITEMS : 0;
+  const isHidden = (index: number) => index < firstVisible || index >= firstVisible + VISIBLE_ITEMS;
 
   const handleSelect = (tab: NavTab) => {
     onSelectTab(tab);
@@ -205,27 +130,36 @@ export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarPr
         </div>
 
         <nav aria-label="Backoffice navigation" className={styles.nav}>
-          <ul className={styles.list}>
-            {items.slice(0, VISIBLE_ITEMS).map((item) => (
-              <li key={item.tab}>
-                <SidebarItem
-                  text={item.label}
-                  icon={item.icon}
-                  isActive={currentTab === item.tab}
-                  onClick={() => handleSelect(item.tab)}
-                />
-              </li>
-            ))}
-            <li>
-              <SidebarGroup
-                text="More"
-                icon={<FaEllipsis size={22} />}
-                items={items.slice(VISIBLE_ITEMS)}
-                currentTab={currentTab}
-                onSelect={handleSelect}
-              />
-            </li>
-          </ul>
+          <div
+            className={styles.list__window}
+            style={{ '--visible-items': VISIBLE_ITEMS, '--first-visible': firstVisible } as CSSProperties}
+          >
+            <ul className={styles.list}>
+              {items.map((item, index) => (
+                <li
+                  key={item.tab}
+                  inert={isHidden(index)}
+                  className={clsx({ [styles.is__hidden]: isHidden(index) })}
+                >
+                  <SidebarItem
+                    text={item.label}
+                    icon={item.icon}
+                    isActive={currentTab === item.tab}
+                    onClick={() => handleSelect(item.tab)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            className={styles.caret}
+            aria-label={showRest ? 'Show previous pages' : 'Show more pages'}
+            onClick={() => setShowRest((prev) => !prev)}
+          >
+            <FaCaretDown size={20} className={clsx(styles.caret__icon, { [styles.is__flipped]: showRest })} />
+          </button>
         </nav>
 
         <footer className={styles.footer}>

@@ -48,8 +48,21 @@
   margin: auto 0;
 }
 
+/* Shows a few items at a time; the list slides inside it */
+.list__window {
+  --item-gap: 10px;
+  --item-height: 62px;
+  overflow: hidden;
+  /* Room for the hover lift */
+  padding-top: 2px;
+  box-sizing: content-box;
+  height: calc(var(--visible-items) * (var(--item-height) + var(--item-gap)) - var(--item-gap));
+}
+
 .list {
-  gap: 10px;
+  gap: var(--item-gap);
+  transition: transform 400ms ease;
+  transform: translateY(calc(var(--first-visible) * -1 * (var(--item-height) + var(--item-gap))));
   margin: 0;
   padding: 0;
   display: flex;
@@ -59,6 +72,41 @@
 
 .list li {
   width: 100%;
+  flex-shrink: 0;
+  height: var(--item-height);
+  transition: opacity 400ms ease;
+}
+
+.list li.is__hidden {
+  opacity: 0;
+}
+
+.caret {
+  width: 100%;
+  border: none;
+  display: flex;
+  padding: 8px 0;
+  cursor: pointer;
+  margin-top: 10px;
+  border-radius: 5px;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--foreground-2);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.caret:hover {
+  color: var(--foreground-1);
+  background-color: var(--background-2);
+}
+
+.caret__icon {
+  transition: transform 400ms ease;
+}
+
+.caret__icon.is__flipped {
+  transform: rotate(180deg);
 }
 
 .footer {
@@ -79,6 +127,7 @@
   gap: 5px;
   width: 100%;
   display: flex;
+  box-sizing: border-box;
   padding: 10px 0px;
   border-radius: 5px;
   align-items: center;
@@ -122,50 +171,12 @@
   margin: 0;
 }
 
-.group__text {
-  gap: 4px;
-  display: flex;
-  align-items: center;
-}
-
-/* Fixed, so the sidebar's hidden overflow does not cut it off */
-.group__menu {
-  gap: 4px;
-  padding: 6px;
-  display: flex;
-  min-width: 140px;
-  position: fixed;
-  border-radius: 10px;
-  flex-direction: column;
-  box-shadow: var(--box-shadow);
-  border: 1px solid var(--border);
-  background-color: var(--background-3);
-}
-
-.group__option {
-  gap: 10px;
-  border: none;
-  display: flex;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  padding: 10px 12px;
-  border-radius: 5px;
-  align-items: center;
-  font-family: inherit;
-  background: transparent;
-  color: var(--foreground-2);
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.group__option:hover {
-  color: var(--foreground-1);
-  background-color: var(--background-2);
-}
-
-.group__option.is__active {
-  color: var(--background-1);
-  background-color: var(--foreground-2);
+@media (prefers-reduced-motion: reduce) {
+  .list,
+  .list li,
+  .caret__icon {
+    transition: none;
+  }
 }
 
 @media (max-width: 768px) {
