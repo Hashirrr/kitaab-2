@@ -260,6 +260,7 @@ export default function App() {
 
       if (res.data?.access_token) {
         localStorage.setItem(AUTH_TOKEN_KEY, res.data.access_token);
+        setToastMessage(null);
         setIsLoggedIn(true);
       } else {
         setToastMessage('Login failed: no access token returned');
