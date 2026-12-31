@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { BiSupport } from 'react-icons/bi';
-import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList, FaBell, FaChevronRight } from 'react-icons/fa6';
+import { FaUsers, FaFolderOpen, FaArrowRightFromBracket, FaUserClock, FaScaleBalanced, FaClipboardList, FaBell, FaChevronRight, FaEllipsis } from 'react-icons/fa6';
 import Hamburger from './Hamburger';
 import styles from './sidebar.module.css';
 import logoNormal from '../assets/logo.png';
@@ -37,6 +37,9 @@ function SidebarItem({ text, icon, isActive, onClick }: SidebarItemProps) {
     </button>
   );
 }
+
+// Pages after these go in the "More" menu
+const VISIBLE_ITEMS = 5;
 
 interface SidebarEntry {
   tab: NavTab;
@@ -126,7 +129,7 @@ function SidebarGroup({ text, icon, items, currentTab, onSelect }: SidebarGroupP
 export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
 
-  const items: (SidebarEntry & { children?: SidebarEntry[] })[] = [
+  const items: SidebarEntry[] = [
     {
       tab: 'visitors',
       label: 'Visitors',
@@ -141,11 +144,16 @@ export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarPr
       tab: 'deeds',
       label: 'Deeds',
       icon: <FaFolderOpen size={22} />,
-      children: [
-        { tab: 'deeds', label: 'Deeds', icon: <FaFolderOpen size={16} /> },
-        { tab: 'scales', label: 'Scales', icon: <FaScaleBalanced size={16} /> },
-        { tab: 'records', label: 'Records', icon: <FaClipboardList size={16} /> },
-      ],
+    },
+    {
+      tab: 'scales',
+      label: 'Scales',
+      icon: <FaScaleBalanced size={22} />,
+    },
+    {
+      tab: 'records',
+      label: 'Records',
+      icon: <FaClipboardList size={22} />,
     },
     {
       tab: 'notifications',
@@ -198,26 +206,25 @@ export default function Sidebar({ currentTab, onSelectTab, onLogout }: SidebarPr
 
         <nav aria-label="Backoffice navigation" className={styles.nav}>
           <ul className={styles.list}>
-            {items.map((item) => (
+            {items.slice(0, VISIBLE_ITEMS).map((item) => (
               <li key={item.tab}>
-                {item.children ? (
-                  <SidebarGroup
-                    text={item.label}
-                    icon={item.icon}
-                    items={item.children}
-                    currentTab={currentTab}
-                    onSelect={handleSelect}
-                  />
-                ) : (
-                  <SidebarItem
-                    text={item.label}
-                    icon={item.icon}
-                    isActive={currentTab === item.tab}
-                    onClick={() => handleSelect(item.tab)}
-                  />
-                )}
+                <SidebarItem
+                  text={item.label}
+                  icon={item.icon}
+                  isActive={currentTab === item.tab}
+                  onClick={() => handleSelect(item.tab)}
+                />
               </li>
             ))}
+            <li>
+              <SidebarGroup
+                text="More"
+                icon={<FaEllipsis size={22} />}
+                items={items.slice(VISIBLE_ITEMS)}
+                currentTab={currentTab}
+                onSelect={handleSelect}
+              />
+            </li>
           </ul>
         </nav>
 
