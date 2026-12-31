@@ -165,6 +165,26 @@
   border-color: var(--foreground-1);
 }
 
+.sending {
+  width: 11px;
+  height: 11px;
+  margin: 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--foreground-3);
+  border-top-color: transparent;
+  animation: messageSending 700ms linear infinite;
+}
+
+.is__sending .bubble {
+  opacity: 0.6;
+}
+
+@keyframes messageSending {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .composer {
   gap: 8px;
   display: flex;

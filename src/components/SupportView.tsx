@@ -28,6 +28,8 @@ interface ThreadMessage {
   ts: number;
   text: string;
   fromSupport: boolean;
+  key?: string;
+  pending?: boolean;
 }
 
 interface Conversation {
@@ -46,6 +48,17 @@ const mergeThread = (current: ThreadMessage[], incoming: ThreadMessage[]): Threa
   const fresh = incoming.filter((message) => !known.has(message.id));
   return fresh.length ? [...current, ...fresh].sort((a, b) => a.ts - b.ts) : current;
 };
+
+// Swaps a reply that is still sending for the saved one. It is found by its temporary id, or by its text when the live copy
+// arrives before the request answers. The key stays, so the bubble is not drawn a second time.
+const settle = (current: ThreadMessage[], saved: ThreadMessage, pendingId?: string): ThreadMessage[] => {
+  const isPending = (message: ThreadMessage) => message.pending && (pendingId ? message.id === pendingId : message.text === saved.text);
+  if (current.some((message) => message.id === saved.id)) return pendingId ? current.filter((message) => !isPending(message)) : current;
+  const sending = current.find(isPending);
+  return sending ? mergeThread(current.filter((message) => message !== sending), [{ ...saved, key: sending.key }]) : mergeThread(current, [saved]);
+};
+
+const joinDraft = (failed: string, draft: string) => (draft ? `${failed}\n${draft}` : failed);
 
 const formatTime = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const formatDay = (ts: number) => new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
@@ -70,6 +83,8 @@ export default function SupportView() {
   const [draft, setDraft] = useState('');
   const realtimeRef = useRef<Ably.Realtime | null>(null);
   const selectedRef = useRef<string | null>(null);
+  // Replies that failed after the agent moved to another chat, given back when that chat is opened again.
+  const failedRef = useRef<Record<string, string>>({});
   const threadEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -136,19 +151,20 @@ export default function SupportView() {
     if (!selectedId || !realtime) return;
     let cancelled = false;
     const chat = realtime.channels.get(`support:chat:${selectedId}`);
-    const addToThread = (messages: ThreadMessage[]) => {
+    const updateThread = (update: (current: ThreadMessage[]) => ThreadMessage[]) => {
       if (cancelled) return;
-      setThreadState((previous) => ({ id: selectedId, messages: mergeThread(previous.id === selectedId ? previous.messages : [], messages) }));
+      setThreadState((previous) => ({ id: selectedId, messages: update(previous.id === selectedId ? previous.messages : []) }));
     };
     const onMessage = (message: Ably.Message) => {
       if (message.name !== 'message' && message.name !== 'reply') return;
       const { id, text, ts } = message.data as { id: string; text: string; ts: number };
-      addToThread([{ id, text, ts, fromSupport: message.name === 'reply' }]);
+      const incoming = { id, text, ts, fromSupport: message.name === 'reply' };
+      updateThread((current) => incoming.fromSupport ? settle(current, incoming) : mergeThread(current, [incoming]));
     };
     // Listen first, then load history, so a message arriving in between is not lost (ids de-duplicate).
     chat.subscribe(onMessage).catch(() => { if (!cancelled) setStatus('error'); });
     api.get<ApiMessage[]>(`/support/conversations/${selectedId}/messages`)
-      .then((response) => addToThread(response.data.map(toThreadMessage)))
+      .then((response) => updateThread((current) => mergeThread(current, response.data.map(toThreadMessage))))
       .catch(() => { if (!cancelled) setStatus('error'); });
     return () => {
       cancelled = true;
@@ -168,18 +184,34 @@ export default function SupportView() {
   const select = (userId: string) => {
     selectedRef.current = userId;
     setSelectedId(userId);
+    const failed = failedRef.current[userId];
+    if (failed) {
+      delete failedRef.current[userId];
+      setDraft((current) => joinDraft(failed, current));
+    }
     setConversations((previous) => previous[userId] ? { ...previous, [userId]: { ...previous[userId], unread: 0 } } : previous);
   };
 
   const reply = async () => {
     const text = draft.trim();
     if (!text || !selectedId) return;
+    const userId = selectedId;
+    const pendingId = `pending-${Date.now()}-${Math.random()}`;
+    // Another chat may be open by the time the request answers, and that one must stay as it is.
+    const updateThread = (update: (current: ThreadMessage[]) => ThreadMessage[]) =>
+      setThreadState((previous) => previous.id === userId ? { id: userId, messages: update(previous.messages) } : previous);
     setDraft('');
+    setThreadState((previous) => ({
+      id: userId,
+      messages: [...(previous.id === userId ? previous.messages : []), { id: pendingId, key: pendingId, text, ts: Date.now(), fromSupport: true, pending: true }]
+    }));
     try {
-      const { data } = await api.post<ApiMessage>(`/support/conversations/${selectedId}/messages`, { message: text });
-      setThreadState((previous) => ({ id: selectedId, messages: mergeThread(previous.id === selectedId ? previous.messages : [], [toThreadMessage(data)]) }));
+      const { data } = await api.post<ApiMessage>(`/support/conversations/${userId}/messages`, { message: text });
+      updateThread((current) => settle(current, toThreadMessage(data), pendingId));
     } catch {
-      setDraft(text);
+      updateThread((current) => current.filter((message) => message.id !== pendingId));
+      if (selectedRef.current === userId) setDraft((current) => joinDraft(text, current));
+      else failedRef.current[userId] = failedRef.current[userId] ? joinDraft(failedRef.current[userId], text) : text;
     }
   };
 
@@ -225,15 +257,17 @@ export default function SupportView() {
                 const previous = thread[index - 1];
                 const showDate = !previous || !isSameDay(previous.ts, message.ts);
                 return (
-                  <Fragment key={message.id}>
+                  <Fragment key={message.key ?? message.id}>
                     {showDate && (
                       <div className={styles.date__divider}>
                         <span>{formatMessageDate(message.ts)}</span>
                       </div>
                     )}
-                    <div className={clsx(styles.message, message.fromSupport ? styles.self : styles.other)}>
+                    <div className={clsx(styles.message, message.fromSupport ? styles.self : styles.other, { [styles.is__sending]: message.pending })}>
                       <div className={styles.bubble}>{message.text}</div>
-                      <span className={styles.message__time}>{formatTime(message.ts)}</span>
+                      {message.pending
+                        ? <span className={styles.sending} role="status" aria-label="Sending" />
+                        : <span className={styles.message__time}>{formatTime(message.ts)}</span>}
                     </div>
                   </Fragment>
                 );
